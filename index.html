@@ -2686,8 +2686,9 @@
     }
     // 處決失敗：5 秒內點擊不足 30 次，蟑螂王原地復活——
     // 回復 1 條命、4 個弱點重置，回到弱點階段重新打（踩爆
-    // 弱點→踩心臟→再入處決）；Boss 總時限不重置、照常
-    // 倒數，耗盡仍算挑戰失敗（半價再戰規則不變）。
+    // 弱點→踩心臟→再入處決）；Boss 總時限不重置——處決期
+    // 間計時凍結，復活後由凍結時嘅剩餘時間繼續倒數，耗盡
+    // 仍算挑戰失敗（半價再戰規則不變）。
     function reviveBoss() {
       if (!boss) return;
       boss.dead = false;
@@ -3836,14 +3837,16 @@
       }
       if (state === ST.EXEC) {
         execTime -= dt;
-        bossTime -= dt;   // Boss 總時限在處決階段照常倒數、不重置
+        // Boss 總時限在處決階段完全凍結：bossTime 一秒都唔扣，
+        // 處決只行自己嘅 5 秒計時（execTime），期間絕不會因 Boss
+        // 時限耗盡而失敗（此分支無 bossFail 路徑）。處決失敗復活
+        // 後回到 BOSS 狀態，計時由凍結時嘅剩餘值繼續倒數。
         if (boss) { boss.wob += dt * 3; if (bossSquash > 0) bossSquash = Math.max(0, bossSquash - dt * 1.4); }
         if (execTime <= 0) {
           execTime = 0;
           if (execClicks >= 30) finishExecution();   // ≥30 次：處決成功，照常評級
           else reviveBoss();                          // <30 次：蟑螂王原地復活
         }
-        else if (bossTime <= 0) { bossTime = 0; bossFail(); }
         else syncExecHUD();
       }
       if (state === ST.PLAY) {
