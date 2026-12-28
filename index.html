@@ -403,7 +403,7 @@
 
     <div id="hud" hidden>
       <div class="chip"><small>第</small><span id="h-wave">1</span><small style="margin:0 0 0 4px">波</small></div>
-      <div class="chip" id="h-left-chip"><small>還剩</small><span id="h-left">3</span><small style="margin:0 0 0 4px">隻</small></div>
+      <div class="chip" id="h-left-chip"><small id="h-left-label">還剩</small><span id="h-left">3</span><small style="margin:0 0 0 4px">隻</small></div>
       <div class="chip"><small>分數</small><span id="h-score">0</span></div>
       <div class="spacer"></div>
       <button class="iconbtn" id="btn-mute" aria-label="靜音開關">🔊</button>
@@ -650,9 +650,11 @@
           👆 <b>移動手指／滑鼠</b>，腳會跟隨移動<br>
           👞 <b>按下</b>後，腳會立即抬起——踩！踩中才算<br>
           💥 連續踩中可觸發<b>連擊</b>，分數倍增<br>
-          🐘 部分體型較大的蟑螂需要<b>踩兩下</b>才會死亡（隨機出現）
+          🐘 部分體型較大的蟑螂需要<b>踩兩下</b>才會死亡（隨機出現）<br>
+          ⏱️ 第 5 波起每波限時固定 <b>18 秒</b>封頂<br>
+          ♾️ 第 10 波是<b>無盡模式</b>：蟑螂源源不絕，限時內踩得越多越好
         </div>
-        <p style="font-size:13.5px;opacity:.75;margin-top:10px">沒有最後一波：波次會無限延續下去，不會通關，蟑螂數量與速度不斷上升，看你能堅持到第幾波。</p>
+        <p style="font-size:13.5px;opacity:.75;margin-top:10px">全場共 10 波：第 5 波起每波 18 秒；第 10 波無盡模式結束後結算全場成績，看你在限時內總共能踩死多少隻。</p>
         <button class="bigbtn" id="btn-start">開始！</button><br>
         <button class="replay-link" id="btn-replay-intro">重播開場動畫</button>
       </div>
@@ -676,6 +678,7 @@
         <div class="stats">
           <div class="stat"><div class="n" id="st-wave">1</div><div class="l">到達波次</div></div>
           <div class="stat"><div class="n" id="st-kills">0</div><div class="l">總共踩死</div></div>
+          <div class="stat" id="st-endless-wrap" hidden><div class="n" id="st-endless">0</div><div class="l">無盡模式踩死</div></div>
           <div class="stat"><div class="n" id="st-score">0</div><div class="l">分數</div></div>
           <div class="stat"><div class="n" id="st-combo">0</div><div class="l">最高連擊</div></div>
         </div>
@@ -813,52 +816,24 @@
     let spawnQueue = 0, spawnTimer = 0;
     let timeLeft = 0, timeTotal = 1, lastTickSec = -1;
     let combo = 0, comboTimer = 0, bestCombo = 0;
+    // 無盡模式（第 10 波）：蟑螂持續補充維持場上密度，限時內鬥踩得多
+    let endless = false, endlessKills = 0, endlessSpawnT = 0;
+    const ENDLESS_DENSITY = 36;
     let shake = 0, hitStop = 0, slowmo = 1, slowmoTimer = 0;
     let elapsed = 0;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // 無限波次：沒有上限、沒有通關，波次一直增加下去，直到時間耗盡為止。
+    // 全場共 10 波：第 1–9 波要在限時內清光固定數量；第 10 波是無盡
+    // 模式（見 startWave），時間到即結算全場，不再有第 11 波。
     // 數量：頭 6 波指數增長 3,6,12,24,48,96；之後每波 +20 線性增長，
     // 令挑戰持續上升，同時避免單波數量爆炸拖垮效能。
     const waveCount = n => n <= 6 ? 3 * Math.pow(2, n - 1) : 96 + (n - 6) * 20;
-    // 時間：按玩家實測用量（約舊限時的兩成）再收緊至約實測的 1.2 倍後，
-    // 再整體減少 30%（乘 0.7）：基礎 2.1 秒、每隻約 0.238 秒、上限 42 秒。
-    // 前面波次設下限：下限只在公式算出低於下限時才生效（只影響第 1–3 波），
-    // 第 4 波起完全回到緊湊公式。
-    // 玩家反饋：前面 3 波時間太短，下限由 5.6 秒改回 8 秒（即整體減少
-    // 30% 之前、玩家沒有投訴太短的那個值）。改用分段公式：
-    // 第 1–3 波（≤12 隻）：2.1 + 數量 × 0.27 算出不足 8 秒，一律由
-    // 8 秒下限支配，三波均為 8 秒。
-    // 第 4 波（24 隻）起：以約 11.5 秒為起點，之後每多一隻 +0.27 秒
-    // 按比例順延放寬，上限 50 秒 — 公式值本身已高於 8 秒下限，
-    // 所以今次改動只影響第 1–3 波，第 4 波起完全不變。
-    // 玩家再反饋：第 3 波（12 隻）8 秒仍然太短，單獨提高至 12 秒；
-    // 但舊公式第 4 波（24 隻，數量是第 3 波兩倍）只得約 11.5 秒，
-    // 比第 3 波更少，並不合理。第 3 波 12 秒、第 4 波 16 秒保留。
-    // 玩家再要求：(1) 衰減因子調大；(2) 第 10 波封頂。封頂值不是
-    // 50 秒，而是衰減曲線在第 10 波到達的數值，第 10 波起停在該值
-    // 不再增加；任何一波都不得高於上一版同波數值。
-    // 玩家指定參數：起始增幅 2 秒，衰減比率改回 0.5（取代 0.7）。
-    // 第 1–4 波維持 8/8/12/16。第 5 波起增幅為幾何衰減（比率 0.5）：
-    //   增幅 +2, +1, +0.5, +0.25, +0.125, +0.0625
-    //   T(n) = 16 + 2 × (1 − 0.5^(n−4)) / 0.5（5 ≤ n ≤ 10）
-    //   T(n) = T(10) ≈ 19.9 秒（n > 10，封頂持平）
-    // 實算第 1–20 波（秒）：8, 8, 12, 16, 18, 19, 19.5, 19.75,
-    // 19.875, 19.9375, 19.9375, 19.9375, 19.9375, 19.9375, 19.9375,
-    // 19.9375, 19.9375, 19.9375, 19.9375, 19.9375
-    // 驗證：(1) 每波不少於前一波（單調不遞減）；(2) 第 5 波起增幅
-    // 每波 ×0.5、嚴格遞減；(3) 第 10 波起持平封頂約 19.9 秒；
-    // (4) 第 1–4 波維持已確認的 8/8/12/16。
-    // 數量仍按 waveCount 增長，所以每隻蟑螂分到的時間隨波數遞減，
-    // 後段難度來自數量與速度，而非靠線性堆時間。
-    const WAVE_CAP = 16 + 2 * (1 - Math.pow(0.5, 6)) / 0.5; // 第 10 波的值 ≈ 19.94
-    const waveTime = n => {
-      if (n <= 2) return 8;
-      if (n === 3) return 12;
-      if (n === 4) return 16;
-      if (n >= 10) return WAVE_CAP;
-      return 16 + 2 * (1 - Math.pow(0.5, n - 4)) / 0.5;
-    };
+    // 固定時間表（玩家最終指定，已取消衰減因子）：第 1 波 8 秒、
+    // 第 2 波 8 秒、第 3 波 12 秒、第 4 波 16 秒、第 5 波 18 秒；
+    // 第 5 波起封頂，第 5–10 波一律 18 秒，不再增加。
+    // 第 10 波無盡模式同為 18 秒，時間到即結算。
+    // 實算第 1–10 波（秒）：8, 8, 12, 16, 18, 18, 18, 18, 18, 18
+    const waveTime = n => n <= 2 ? 8 : n === 3 ? 12 : n === 4 ? 16 : 18;
     // 低時間警告改為比例觸發：剩餘低於 30% 才警告，避免短波次開波即誤觸
     const isLowTime = () => state === ST.PLAY && timeTotal > 0 && timeLeft / timeTotal < 0.3;
 
@@ -1071,6 +1046,7 @@
     function killRoach(r) {
       r.dead = true;
       totalKills++;
+      if (endless) endlessKills++;
       combo++; comboTimer = 1.25;
       bestCombo = Math.max(bestCombo, combo);
       const mult = 1 + Math.floor((combo - 1) / 4);
@@ -1104,15 +1080,27 @@
     }
     function startWave(n) {
       wave = n;
-      const count = waveCount(n);
       spawnQueue = 0;
       spawnTimer = 0;
-      // 一次過出曬成波，開波嗰下全部已經喺地板
-      for (let i = 0; i < count; i++) roaches.push(makeRoach(true));
+      endless = n >= 10;
+      if (endless) {
+        endlessKills = 0;
+        endlessSpawnT = 0;
+        // 無盡模式：開波先放滿場上密度，之後踩死一隻補一隻（見主迴圈）
+        for (let i = 0; i < ENDLESS_DENSITY; i++) roaches.push(makeRoach(true));
+      } else {
+        // 一次過出曬成波，開波嗰下全部已經喺地板
+        const count = waveCount(n);
+        for (let i = 0; i < count; i++) roaches.push(makeRoach(true));
+      }
       timeTotal = timeLeft = waveTime(n);
       lastTickSec = -1;
       state = ST.PLAY;
-      showBanner('第 ' + n + ' 波', (n % 5 === 0 ? '里程碑！無限波次持續中・' : '') + (n >= 3 ? '小心體型較大的蟑螂・' : '') + '請在 ' + Math.round(timeTotal) + ' 秒內全部踩死！');
+      if (endless) {
+        showBanner('無盡模式！', '最後一波・限時 ' + Math.round(timeTotal) + ' 秒 — 蟑螂源源不絕，踩得幾多得幾多！');
+      } else {
+        showBanner('第 ' + n + ' 波', (n % 5 === 0 ? '里程碑！・' : '') + (n >= 3 ? '小心體型較大的蟑螂・' : '') + '請在 ' + Math.round(timeTotal) + ' 秒內全部踩死！');
+      }
       sTone(196, .2, 'triangle', .2, 0); sTone(294, .25, 'triangle', .2, .12);
       syncHUD();
     }
@@ -1131,8 +1119,14 @@
       sGameOver();
       $('over-title').textContent = wave <= 1 ? '這麼快就全部逃走了…' : wave <= 3 ? '蟑螂贏了這一場…' : wave >= 15 ? '撐到第 ' + wave + ' 波，簡直是滅蟲專家！' : wave >= 10 ? '撐到第 ' + wave + ' 波，蟑螂大軍也怕了你！' : '堅持到第 ' + wave + ' 波，非常厲害！';
       $('over-sub').textContent = '第 ' + wave + ' 波還剩 ' + aliveCount() + ' 隻未被踩死，地上留下了 ' + totalKills + ' 具屍體。';
+      if (wave >= 10) {
+        $('over-title').textContent = '無盡模式時間到！';
+        $('over-sub').textContent = '無盡模式內踩死了 ' + endlessKills + ' 隻！全場總共踩死 ' + totalKills + ' 隻，地上屍橫遍野。';
+      }
       $('st-wave').textContent = wave;
       $('st-kills').textContent = totalKills;
+      $('st-endless-wrap').hidden = wave < 10;
+      $('st-endless').textContent = endlessKills;
       $('st-score').textContent = score;
       $('st-combo').textContent = bestCombo;
       $('ov-over').hidden = false;
@@ -1142,6 +1136,7 @@
     function aliveCount() { return roaches.filter(r => !r.dead).length + spawnQueue; }
     function resetGame() {
       score = 0; totalKills = 0; combo = 0; bestCombo = 0;
+      endless = false; endlessKills = 0; endlessSpawnT = 0;
       roaches = []; corpses = []; stains = []; parts = []; popups = [];
       shake = 0; hitStop = 0;
     }
@@ -1160,12 +1155,14 @@
     /* ---------------- HUD ---------------- */
     function syncHUD() {
       $('h-wave').textContent = wave;
-      $('h-left').textContent = aliveCount();
+      // 無盡模式中第二個計數牌改為顯示已踩死數量
+      $('h-left-label').textContent = endless ? '踩死' : '還剩';
+      $('h-left').textContent = endless ? endlessKills : aliveCount();
       $('h-score').textContent = score;
       const pct = Math.max(0, timeLeft / timeTotal * 100);
       $('timebar').style.width = pct + '%';
       $('timebar').className = isLowTime() ? 'low' : '';
-      $('h-left-chip').className = 'chip' + (aliveCount() > 0 && isLowTime() ? ' warn' : '');
+      $('h-left-chip').className = 'chip' + ((endless || aliveCount() > 0) && isLowTime() ? ' warn' : '');
       $('vig').className = isLowTime() ? 'low' : '';
     }
 
@@ -1434,10 +1431,18 @@
         const sec = Math.ceil(timeLeft);
         if (sec !== lastTickSec) { lastTickSec = sec; if (isLowTime() && sec > 0) sTick(); }
         if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 0; }
+        if (endless) {
+          // 無盡模式：持續補充新蟑螂，維持場上密度，踩極都有
+          endlessSpawnT -= dt;
+          if (endlessSpawnT <= 0) {
+            endlessSpawnT = 0.12;
+            if (aliveCount() < ENDLESS_DENSITY) roaches.push(makeRoach(false));
+          }
+        }
         if (timeLeft <= 0) {
           timeLeft = 0;
-          if (aliveCount() > 0) { gameOver(); }
-        } else if (aliveCount() === 0 && spawnQueue === 0) {
+          if (endless || aliveCount() > 0) { gameOver(); }
+        } else if (!endless && aliveCount() === 0 && spawnQueue === 0) {
           waveCleared();
         }
         syncHUD();
