@@ -2360,6 +2360,11 @@
     function startBoss() {
       clearCineTimers();
       clearBossIntro();
+      // 入 Boss 戰即清理所有屍體與漬痕（屍體陣列已包括燒焦屍體，
+      // 燃燒特效 burnFx 一併清走）：火星場景一開始完全乾淨，
+      // 唔會帶之前關卡留低嘅屍體。地球場景平時波次之間嘅屍體
+      // 保留規則唔受影響。
+      corpses = []; stains = []; burnFx = [];
       endingActive = false;
       $('ov-over').hidden = true; $('ov-boss-result').hidden = true;
       $('ov-start').hidden = true; $('ov-pause').hidden = true; $('ov-confirm-restart').hidden = true;
@@ -2379,6 +2384,7 @@
       $('ov-start').hidden = true; $('ov-pause').hidden = true; $('ov-confirm-restart').hidden = true;
       $('hud').hidden = false; $('timewrap').hidden = false;
       roaches = []; houses = []; bolts = []; freezeTimer = 0;
+      corpses = []; stains = []; burnFx = [];   // 火星場景唔留舊屍體／漬痕：開發者直入處決唔經 startBoss，亦喺呢度清理
       resize();
       boss = {
         x: W / 2, y: H * 0.42, size: bossSize(),
