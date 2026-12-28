@@ -988,7 +988,7 @@
             <button class="buybtn" id="buy-freeze">100 代幣</button>
           </div>
           <div class="shop-item">
-            <div class="si-info"><div class="si-name">曱甴屋 <span class="si-stock" id="stock-house"></span></div><div class="si-desc">一次性工具：在無盡模式中使用，在腳下放置 5 秒，吸引附近蟑螂聚到屋邊，方便一腳踩清一大片（不會自動擊殺）</div></div>
+            <div class="si-info"><div class="si-name">曱甴屋 <span class="si-stock" id="stock-house"></span></div><div class="si-desc">一次性工具：在無盡模式中使用，在腳下放置 8 秒，吸引附近蟑螂聚到屋邊，方便一腳踩清一大片（不會自動擊殺）</div></div>
             <button class="buybtn" id="buy-house">120 代幣</button>
           </div>
           <div class="shop-item">
@@ -1621,7 +1621,7 @@
     }
     let rings = [];   // 衝擊波擴散光環的視覺效果
     let bolts = [];   // 閃電鞋連鎖閃電的視覺效果：{pts:[{x,y}...],life,ttl}
-    let houses = [];   // 曱甴屋：{x,y,life,ttl}，ttl=5 秒，只吸引附近蟑螂聚集，不擊殺
+    let houses = [];   // 曱甴屋：{x,y,life,ttl}，ttl=8 秒，只吸引附近蟑螂聚集，不擊殺
     let freezeTimer = 0;   // 冰凍噴霧剩餘凍結秒數（>0 時全場蟑螂停止移動）
     let burnFx = [];   // 燒死蟑螂的燃燒動畫狀態：{x,y,size,angle,life,ttl}，著火閃動＋冒煙，燒完只剩焦黑屍體
     let shake = 0, hitStop = 0, slowmo = 1, slowmoTimer = 0;
@@ -1832,7 +1832,7 @@
       // 曱甴屋吸引（只吸引、不擊殺）：附近（260px 內）蟑螂改為
       // 主動爬向最近的曱甴屋並聚在周圍——接觸也不會死、不計分、
       // 不留屍，純粹聚怪方便玩家一腳踩清一大片。爬到屋邊（約
-      // 30px）就停在周圍徘徊，不會疊死在中心點；曱甴屋 5 秒後
+      // 30px）就停在周圍徘徊，不會疊死在中心點；曱甴屋 8 秒後
       // 消失，houses 清空後蟑螂自然回復下面的正常移動邏輯。
       let lureHouse = null, lureD = Infinity;
       for (const h of houses) {
@@ -2917,7 +2917,7 @@
     function useHouse() {
       if (state !== ST.PLAY || !endless || inv.house <= 0) return;
       inv.house--;
-      houses.push({ x: foot.x, y: foot.y, life: 0, ttl: 5 });
+      houses.push({ x: foot.x, y: foot.y, life: 0, ttl: 8 });
       if (houses.length > 3) houses.splice(0, houses.length - 3);
       popup(foot.x, Math.max(60, foot.y - 100), '🏠 曱甴屋！蟑螂聚過來了！', '#ffe3a3', true);
       sTone(520, .14, 'triangle', .18, 0); sTone(660, .18, 'triangle', .16, .08);
@@ -3489,7 +3489,7 @@
         const u = Math.max(0, remain / h.ttl);
         ctx.save(); ctx.translate(h.x, h.y);
         // 最後一段時間閃爍提示即將消失：門檻按總時長比例
-        // （原 8 秒版的最後 1.5 秒 = 18.75%；5 秒版即約最後 0.94 秒）
+        // （8 秒版即最後 1.5 秒 = 18.75%）
         if (remain < h.ttl * 0.1875 && Math.sin(elapsed * 10) > 0.2) ctx.globalAlpha = 0.35;
         // 吸引範圍淡圈（260px）
         ctx.strokeStyle = 'rgba(255,200,90,0.20)'; ctx.lineWidth = 1.5; ctx.setLineDash([7, 9]);
@@ -3909,7 +3909,7 @@
         }
       }
       rings = rings.filter(g => g.life < g.ttl);
-      // 曱甴屋壽命（5 秒）：時間到自動消失，蟑螂回復正常移動
+      // 曱甴屋壽命（8 秒）：時間到自動消失，蟑螂回復正常移動
       for (const h of houses) h.life += dt;
       houses = houses.filter(h => h.life < h.ttl);
       // 連鎖閃電壽命
