@@ -383,26 +383,38 @@
         color: #cdbb96; background: none; border: none; cursor: pointer;
         text-decoration: underline; text-underline-offset: 3px; min-height: 36px;
       }
-      /* 開發者工具：虛線框與一般玩法按鈕區分，方便測試時快速跳波 */
-      .devtools {
-        margin-top: 20px;
-        border: 1.5px dashed rgba(140, 220, 255, .45);
-        border-radius: 14px;
-        padding: 12px 14px 14px;
-        background: rgba(70, 140, 190, .08);
+      /* 無盡商店（只在無盡模式結算畫面出現） */
+      #ov-over { overflow-y: auto; }
+      #ov-over .panel { margin: auto; }
+      #shop { margin-top: 18px; border-top: 1px solid rgba(255,226,178,.18); padding-top: 16px; text-align: left; }
+      .shop-title { font-size: 21px; font-weight: 900; color: #ffd98f; text-align: center; }
+      .shop-note { font-size: 13.5px !important; text-align: center; }
+      .shop-note b { color: #ffc44d; }
+      .shop-bal { text-align: center; font-size: 17px; font-weight: 900; color: #ffe9c4; margin: 8px 0 12px; }
+      .shop-bal span { color: #ffc44d; font-size: 22px; }
+      .shop-item { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,226,178,.14); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+      .si-info { flex: 1 1 auto; min-width: 0; }
+      .si-name { font-size: 15.5px; font-weight: 800; color: #fff3da; }
+      .si-stock { font-size: 12.5px; font-weight: 700; color: #c6f79a; }
+      .si-desc { font-size: 12.5px; color: #cdbb96; margin-top: 2px; line-height: 1.45; }
+      .buybtn { flex: 0 0 auto; font-family: inherit; font-size: 14px; font-weight: 800; color: #2a1503; background: linear-gradient(180deg,#ffd873,#ffab2e); border: none; border-radius: 999px; padding: 9px 14px; min-height: 40px; cursor: pointer; }
+      .buybtn:disabled { background: rgba(255,255,255,.12); color: rgba(255,243,218,.45); cursor: not-allowed; }
+      .buybtn:active:not(:disabled) { transform: scale(.95); }
+      #shop .bigbtn { display: block; margin-left: auto; margin-right: auto; }
+      /* 無盡模式一次性工具按鈕（畫面底部，避開手機底部安全區） */
+      #tools {
+        position: fixed; left: 50%; transform: translateX(-50%); z-index: 6;
+        bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 14px);
+        display: flex; gap: 10px;
       }
-      .devtools-title {
-        font-size: 12.5px; font-weight: 800; letter-spacing: .14em;
-        color: #9fd8ff; margin-bottom: 9px;
+      .toolbtn {
+        font-family: inherit; font-size: 15px; font-weight: 800; white-space: nowrap;
+        color: #22330a; background: linear-gradient(180deg,#dcf79e,#a5dc55);
+        border: none; border-radius: 999px; padding: 11px 18px; min-height: 46px;
+        cursor: pointer; box-shadow: 0 4px 0 #5d8a1e, 0 10px 22px rgba(0,0,0,.45);
       }
-      .devbtn {
-        font-family: inherit; font-size: 15px; font-weight: 800;
-        color: #dff2ff; background: rgba(16, 42, 66, .85);
-        border: 1px solid rgba(140, 220, 255, .55); border-radius: 999px;
-        padding: 10px 18px; min-height: 44px; width: 100%;
-        cursor: pointer;
-      }
-      .devbtn:active { transform: scale(.97); }
+      .toolbtn.shock { color: #0a2438; background: linear-gradient(180deg,#c4e6ff,#74bdf2); box-shadow: 0 4px 0 #2c6ea8, 0 10px 22px rgba(0,0,0,.45); }
+      .toolbtn:active { transform: translateY(3px); }
       /* 窄螢幕（手機）：縮小標籤字體、內距與間距，整列完整容納在螢幕內。
          HUD 列高維持不變（按鈕仍 44px），場景頂邊與時間條位置不受影響。 */
       @media (max-width: 520px) {
@@ -440,6 +452,11 @@
       <button class="iconbtn" id="btn-pause" aria-label="暫停">⏸</button>
     </div>
     <div id="timewrap" hidden><div id="timebar"></div></div>
+
+    <div id="tools" hidden>
+      <button class="toolbtn" id="btn-spray">🧴 殺蟲噴霧 ×<span id="n-spray">0</span></button>
+      <button class="toolbtn shock" id="btn-shock">💥 衝擊波 ×<span id="n-shock">0</span></button>
+    </div>
 
     <div id="banner"><div class="b1" id="banner-t1"></div><div class="b2" id="banner-t2"></div></div>
     <div id="back-toast" role="status" aria-live="polite">仍在遊戲中 — 已為你攔住返回</div>
@@ -675,20 +692,7 @@
     <div class="overlay" id="ov-start" hidden>
       <div class="panel">
         <h1>踩曱甴</h1>
-        <p>低頭看著自己的雙腳——蟑螂大軍來襲！<br>必須在限時內將牠們全部踩死。</p>
-        <div class="rules">
-          👆 <b>移動手指／滑鼠</b>，腳會跟隨移動<br>
-          👞 <b>按下</b>後，腳會立即抬起——踩！踩中才算<br>
-          💥 連續踩中可觸發<b>連擊</b>，分數倍增<br>
-          🐘 部分體型較大的蟑螂需要<b>踩兩下</b>才會死亡（隨機出現）<br>
-          ⏱️ 第 5 波起每波限時固定 <b>18 秒</b>封頂<br>
-          ♾️ 第 10 波是<b>無盡模式</b>：蟑螂源源不絕，限時內踩得越多越好
-        </div>
-        <p style="font-size:13.5px;opacity:.75;margin-top:10px">全場共 10 波：第 5 波起每波 18 秒；第 10 波無盡模式結束後結算全場成績，看你在限時內總共能踩死多少隻。</p>
         <button class="bigbtn" id="btn-start">開始！</button>
-        <div class="devtools">
-          <div class="devtools-title">開發者工具</div>
-          <button class="devbtn" id="btn-dev-wave10">直接跳到第 10 波（無盡模式）</button>
         </div>
         <button class="replay-link" id="btn-replay-intro">重播開場動畫</button>
       </div>
@@ -701,9 +705,6 @@
         <p>蟑螂正在等著你。</p>
         <button class="bigbtn" id="btn-resume">繼續</button><br>
         <button class="bigbtn" id="btn-restart2" style="background:linear-gradient(180deg,#e8e2d4,#b9b0a0);box-shadow:0 6px 0 #6f675a,0 16px 34px rgba(0,0,0,.5);font-size:17px;padding:10px 30px;min-height:48px">重新開始</button>
-        <div class="devtools">
-          <div class="devtools-title">開發者工具</div>
-          <button class="devbtn" id="btn-dev-wave10-pause">直接跳到第 10 波（無盡模式）</button>
         </div>
       </div>
     </div>
@@ -719,6 +720,32 @@
           <div class="stat" id="st-endless-wrap" hidden><div class="n" id="st-endless">0</div><div class="l">無盡模式踩死</div></div>
           <div class="stat"><div class="n" id="st-score">0</div><div class="l">分數</div></div>
           <div class="stat"><div class="n" id="st-combo">0</div><div class="l">最高連擊</div></div>
+        </div>
+        <div id="shop" hidden>
+          <div class="shop-title">🛒 無盡商店</div>
+          <p class="shop-note">本輪無盡獲得 <b id="shop-round">0</b> 積分 → 兌換 <b id="shop-tokens">0</b> 代幣（2000 積分 = 1 代幣，餘數不計），已入代幣餘額。商店以代幣結算，購買後可繼續挑戰新一輪無盡模式。</p>
+          <div class="shop-bal">代幣餘額 <span id="shop-balance">0</span></div>
+          <div class="shop-item">
+            <div class="si-info"><div class="si-name">殺蟲噴霧 <span class="si-stock" id="stock-spray"></span></div><div class="si-desc">一次性工具：在無盡模式中使用，全場蟑螂即時全滅</div></div>
+            <button class="buybtn" id="buy-spray">60 代幣</button>
+          </div>
+          <div class="shop-item">
+            <div class="si-info"><div class="si-name">衝擊波 <span class="si-stock" id="stock-shock"></span></div><div class="si-desc">一次性工具：在無盡模式中使用，以腳為中心震死周圍一大圈蟑螂</div></div>
+            <button class="buybtn" id="buy-shock">40 代幣</button>
+          </div>
+          <div class="shop-item">
+            <div class="si-info"><div class="si-name">大範圍擊殺鞋</div><div class="si-desc">替換鞋：裝備後持續生效，踩擊命中範圍約為兩倍</div></div>
+            <button class="buybtn" id="buy-big">150 代幣</button>
+          </div>
+          <div class="shop-item">
+            <div class="si-info"><div class="si-name">噴火鞋</div><div class="si-desc">替換鞋：裝備後持續生效，每次踩擊爆出火焰衝擊波，燒死落點周圍一圈蟑螂</div></div>
+            <button class="buybtn" id="buy-fire">200 代幣</button>
+          </div>
+          <div class="shop-item">
+            <div class="si-info"><div class="si-name">普通拖鞋</div><div class="si-desc">替換鞋：原本的拖鞋，命中範圍標準</div></div>
+            <button class="buybtn" id="buy-normal">已裝備</button>
+          </div>
+          <button class="bigbtn" id="btn-continue-endless">繼續新一輪無盡</button>
         </div>
         <button class="bigbtn" id="btn-again">再來一次</button>
       </div>
@@ -858,6 +885,22 @@
     // 無盡模式（第 10 波）：蟑螂持續補充維持場上密度，限時內鬥踩得多
     let endless = false, endlessKills = 0, endlessSpawnT = 0;
     const ENDLESS_DENSITY = 156; // 跟第 9 波數量一致（waveCount(9) = 96 + 3×20 = 156）
+    /* 無盡商店（同一局 session 內保留，結算後不歸零）：
+       商店用獨立貨幣「代幣」結算，不直接用積分買。每輪無盡結算時，
+       本輪賺到的積分（endlessScore）按 2000 積分 = 1 代幣自動兌換，
+       代幣累積入 tokens 餘額；積分本身每輪獨立計算，只作兌換來源。
+       inv = 一次性工具庫存（可囤積）；
+       ownedShoes / equippedShoe = 已購買與現正裝備的替換鞋。
+       價格（代幣）：一輪無盡好成績（約 18 萬積分）約兌換 90 代幣，
+       鞋類要約兩至三輪才買得起，消耗品則一輪內可補給一至兩件。 */
+    let tokens = 0, endlessScore = 0, lastEndlessScore = 0, lastTokens = 0;
+    const TOKEN_RATE = 2000;   // 2000 積分 = 1 代幣（floor，餘數不計）
+    const inv = { spray: 0, shock: 0 };
+    const ownedShoes = { big: false, fire: false };
+    let equippedShoe = 'normal';   // 'normal' | 'big' | 'fire'
+    const PRICE = { spray: 60, shock: 40, big: 150, fire: 200 };
+    let rings = [];   // 衝擊波擴散光環的視覺效果
+    let burnFx = [];   // 燒死蟑螂的燃燒動畫狀態：{x,y,size,angle,life,ttl}，著火閃動＋冒煙，燒完只剩焦黑屍體
     let shake = 0, hitStop = 0, slowmo = 1, slowmoTimer = 0;
     let elapsed = 0;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -944,6 +987,11 @@
 
     function tryStomp() {
       if (state !== ST.PLAY && state !== ST.BETWEEN) return;
+      // 所有鞋（包括噴火鞋）走完全相同的踩擊路徑：相同的動畫
+      // 閘門（stompT 進行中或 cooldown 未完就擋下）與相同的節奏。
+      // 噴火鞋的火焰衝擊波在 doStompHit 的正常命中結算時觸發，
+      // 不設即刻結算的專屬繞道，亦不加任何額外延遲或額外冷卻——
+      // 攻擊速度與普通鞋必須一致（玩家最終定案）。
       if (foot.stompT >= 0 || foot.cooldown > 0) return;
       ac();
       foot.stompT = 0;               // 開始抬腳→踩落 動畫
@@ -1057,7 +1105,8 @@
       let hitAny = false;
       // 判定閾值已明顯放寬：基礎半徑 56 → 88，體型加成 0.32 → 0.55。
       // 蟑螂只要大部分進入鞋底範圍、甚至擦邊都算踩中，不需要像素級對準。
-      const R = 88;
+      // 大範圍擊殺鞋：命中半徑約兩倍（88 → 176）。
+      const R = equippedShoe === 'big' ? 176 : 88;
       for (const r of roaches) {
         if (r.dead) continue;
         const d = Math.hypot(r.x - hx, r.y - hy);
@@ -1078,35 +1127,108 @@
           r.panic = Math.max(r.panic, 0.8);   // 踩空都嚇到附近嗰啲四散
         }
       }
+      // 噴火鞋：每次踩擊在落點爆出「火焰衝擊波」——一圈火焰環由
+      // 落點向外擴散（火環動畫＋沿環火焰粒子），半徑 160 內的蟑螂
+      // 全部燒死並計分，連大隻佬都即時燒死。判定用落點到蟑螂
+      // 中心的直線距離 <= 160（不加體型寬容），確保範圍內包括
+      // 接近邊緣（118、150）的位置必死，範圍外（300）不受影響。
+      // 與一次性工具「衝擊波」（藍色震波）以顏色與名稱明確區分。
+      if (equippedShoe === 'fire') {
+        const FR = 160;
+        rings.push({ x: hx, y: hy, r: 12, maxR: FR, life: 0, ttl: 0.42, flame: true });
+        spawnFlames(hx, hy, 22);
+        let bn = 0;
+        for (const r of roaches) {
+          if (r.dead) continue;
+          if (Math.hypot(r.x - hx, r.y - hy) <= FR) { killRoach(r, true, true); bn++; }
+        }
+        popup(hx, Math.max(56, hy - 92), '🔥 火焰衝擊波！燒死 ' + bn + ' 隻！', '#ff9a3d', true);
+        sTone(140, .28, 'sawtooth', .14, 0); sTone(720, .18, 'triangle', .1, .03);
+        if (!reducedMotion) shake = Math.max(shake, 6);
+      }
       if (hitAny) hitStop = Math.max(hitStop, 0.028);
+      // 所有鞋一律相同的命中後間隔 0.1 秒：噴火鞋不再有專屬
+      // 待遇（無論是 0 CD 還是額外冷卻），攻擊速度與普通鞋一致。
       foot.cooldown = 0.1;
     }
+    function spawnFlames(x, y, n) {
+      const cols = ['#ff7a1a', '#ffa41a', '#ffcf3d', '#e63e06'];
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, v = 20 + Math.random() * 70;
+        parts.push({
+          x: x + (Math.random() - .5) * 34, y: y + (Math.random() - .5) * 34,
+          vx: Math.cos(a) * v, vy: Math.sin(a) * v - 55,
+          r: 3 + Math.random() * 6, life: 0, ttl: 0.35 + Math.random() * 0.35,
+          col: cols[Math.floor(Math.random() * 4)], flame: true
+        });
+      }
+    }
 
-    function killRoach(r) {
+    // mass=true 是工具／火焰的範圍擊殺：照計分（基本分，不經連擊
+    // 倍率），但不逐隻彈浮字、不逐隻播聲，避免畫面與聲音爆量。
+    // burned=true 是火焰燒死：死亡即進入燃燒狀態（burnFx 著火＋冒煙
+    // 約 0.8 秒），留下的屍體標記 charred，渲染成焦黑色，與一般
+    // 踩扁屍體的啡色肚皮明顯不同；地下另留黑色焦痕代替爆漿污漬。
+    function killRoach(r, mass, burned) {
       r.dead = true;
       totalKills++;
       if (endless) endlessKills++;
-      combo++; comboTimer = 1.25;
-      bestCombo = Math.max(bestCombo, combo);
-      const mult = 1 + Math.floor((combo - 1) / 4);
+      // 原始大尺度計分（已按玩家要求還原，不再壓縮）：基礎分
+      // 大隻 40、普通 20、細隻 12；親手踩死計連擊倍率
+      // （倍率 = 1 + 連擊數 × 0.1，連擊越高每隻越值錢）。
+      // 工具／火焰的範圍擊殺只計基礎分，不經連擊倍率。
       const base = r.kind === 'tough' ? 40 : r.kind === 'baby' ? 12 : 20;
-      const pts = base * mult;
+      let pts = base;
+      if (!mass) {
+        combo++; comboTimer = 1.25;
+        bestCombo = Math.max(bestCombo, combo);
+        pts = Math.round(base * (1 + combo * 0.1));
+      } else if (endless) {
+        // 無盡模式入面，範圍擊殺（火焰衝擊波／殺蟲噴霧／衝擊波）
+        // 雖然唔增加連擊數，但要刷新連擊計時：否則裝備噴火鞋嗰輪
+        // 大部分擊殺都係 mass 擊殺，條連擊鏈會不斷過期歸零，成輪
+        // 每殺得分遠低於親手踩嗰輪——同樣擊殺數，代幣可以差幾倍。
+        // 刷新計時只係令條鏈唔好無故斷裂，倍率仍然只由親手踩死
+        // 的連擊數決定，唔會推高倍率本身。
+        comboTimer = 1.25;
+      }
       score += pts;
-      sSquelch(combo);
-      burstGoo(r.x, r.y, r.kind === 'tough' ? 30 : 19, r.kind === 'tough');
-      // 屍體 + 爆漿污漬：留喺地下（無限波次下只保留最近 400 具屍體／1200 塊污漬，最舊的先移除，確保長局不卡頓）
-      corpses.push({ x: r.x, y: r.y, angle: r.angle + (Math.random() - .5) * 0.9, size: r.size, kind: r.kind, seed: Math.random() * 100 });
+      if (endless) endlessScore += pts;
+      if (!mass) sSquelch(combo);
+      if (burned) {
+        // 燃燒表現：屍體即時著火——burnFx 在其後約 0.8 秒持續於
+        // 屍體位置繪製閃動火舌（見 drawBurnFx），嗰個先係主要視覺。
+        // 逐隻粒子必須剋制：密集場面一次火焰衝擊波燒死二三十隻，
+        // 若每隻都噴 14 火焰＋7 煙，粒子會即刻爆到過千，手機幀率
+        // 崩潰、遊戲時鐘被 dt 上限拖慢，踩擊亦跟住變慢（實機
+        // 「好慢、踩唔到」的另一主因）。改為每隻只噴 3 火焰＋1 煙，
+        // 加上落點中心與火環本身的火焰，畫面仍然夠火。
+        burnFx.push({ x: r.x, y: r.y, angle: r.angle, size: r.size, life: 0, ttl: 0.8, seed: Math.random() * 100 });
+        if (burnFx.length > 220) burnFx.splice(0, burnFx.length - 220);
+        spawnFlames(r.x, r.y, 3);
+        parts.push({ x: r.x + (Math.random() - .5) * 22, y: r.y - 4, vx: (Math.random() - .5) * 16, vy: -34 - Math.random() * 42, r: 4 + Math.random() * 6, life: 0, ttl: 0.55 + Math.random() * 0.45, col: 'rgba(70,64,60,0.55)', smoke: true });
+      } else {
+        burstGoo(r.x, r.y, mass ? 8 : (r.kind === 'tough' ? 30 : 19), r.kind === 'tough');
+      }
+      // 屍體 + 污漬：留喺地下（無限波次下只保留最近 400 具屍體／1200 塊污漬，最舊的先移除，確保長局不卡頓）
+      corpses.push({ x: r.x, y: r.y, angle: r.angle + (Math.random() - .5) * 0.9, size: r.size, kind: r.kind, seed: Math.random() * 100, charred: !!burned });
       if (corpses.length > 400) corpses.splice(0, corpses.length - 400);
-      for (let i = 0; i < 6; i++) {
-        stains.push({ x: r.x + (Math.random() - .5) * 56, y: r.y + (Math.random() - .5) * 40, r: 3 + Math.random() * 9, a: 0.12 + Math.random() * 0.16, col: Math.random() < .5 ? '#5c6416' : '#54400f' });
+      // 燒死的焦痕由焦黑屍體本身的黑墊交代，每隻只補 2 塊；
+      // 一般踩死照舊 6 塊爆漿污漬。密集多殺時污漬總量因而大減，
+      // 每幀繪製的污漬／屍體成本不會被火焰鞋迅速推爆。
+      const stainN = burned ? 2 : 6;
+      for (let i = 0; i < stainN; i++) {
+        stains.push({ x: r.x + (Math.random() - .5) * 56, y: r.y + (Math.random() - .5) * 40, r: 3 + Math.random() * 9, a: 0.12 + Math.random() * 0.16, col: burned ? '#17120c' : (Math.random() < .5 ? '#5c6416' : '#54400f') });
       }
       if (stains.length > 1200) stains.splice(0, stains.length - 1200);
-      popup(r.x, r.y - 30, '+' + pts + (mult > 1 ? ' ×' + mult : ''), mult > 1 ? '#ffc44d' : '#fff3da', combo >= 8);
-      if (combo === 5) popup(foot.x, foot.y - 90, '連擊 ×5！', '#ffc44d', true);
-      if (combo === 10) popup(foot.x, foot.y - 90, '🔥 氣勢如火！', '#ff9a3d', true);
-      if (combo === 20) popup(foot.x, foot.y - 90, '👑 蟑螂殺手！', '#ff7a4d', true);
-      if (!reducedMotion) shake = Math.max(shake, r.kind === 'tough' ? 9 : 5.5);
-      hitStop = Math.max(hitStop, r.kind === 'tough' ? 0.07 : 0.045);
+      if (!mass) {
+        popup(r.x, r.y - 30, '+' + pts, '#fff3da', combo >= 8);
+        if (combo === 5) popup(foot.x, foot.y - 90, '連擊 ×5！', '#ffc44d', true);
+        if (combo === 10) popup(foot.x, foot.y - 90, '🔥 氣勢如火！', '#ff9a3d', true);
+        if (combo === 20) popup(foot.x, foot.y - 90, '👑 蟑螂殺手！', '#ff7a4d', true);
+        if (!reducedMotion) shake = Math.max(shake, r.kind === 'tough' ? 9 : 5.5);
+        hitStop = Math.max(hitStop, r.kind === 'tough' ? 0.07 : 0.045);
+      }
     }
 
     /* ---------------- 波次流程 ---------------- */
@@ -1126,7 +1248,17 @@
       endless = n >= 10;
       if (endless) {
         endlessKills = 0;
+        endlessScore = 0;
         endlessSpawnT = 0;
+        // 每輪無盡的計分必須由零開始：連擊（combo）原本是全域狀態，
+        // 會由第 1–9 波一路累積落嚟（波與波之間的過渡期 comboTimer
+        // 被凍結，條鏈唔會斷），令第一輪無盡每殺得分被之前近 600 隻
+        // 的連擊倍率大幅推高（500 隻就換到 150+ 代幣，屬虛高）；
+        // 而經商店再開的下一輪，起點連擊狀態不受控，鏈一斷就成輪
+        // 由低倍率計起，擊殺再多都只換到很少代幣。故進入無盡時
+        // 強制將連擊歸零，確保每一輪都只計該輪實際擊殺得分、
+        // 計法每輪一致：相同擊殺數在任何一輪應得到相若積分。
+        combo = 0; comboTimer = 0;
         // 無盡模式：開波先放滿場上密度，之後踩死一隻補一隻（見主迴圈）
         for (let i = 0; i < ENDLESS_DENSITY; i++) roaches.push(makeRoach(true));
       } else {
@@ -1147,7 +1279,7 @@
     }
     function waveCleared() {
       if (wave >= 10) return;   // 無盡模式唔會俾人「清除」，只會時間到結算
-      const bonus = Math.ceil(timeLeft) * 5;
+      const bonus = Math.ceil(timeLeft) * 5;   // 原始計分：清波時間獎分 = 剩餘秒數 × 5
       score += bonus;
       state = ST.BETWEEN;
       slowmo = 0.25; slowmoTimer = 0.55;      // 清波慢鏡，爽！
@@ -1180,15 +1312,117 @@
       $('st-endless').textContent = endlessKills;
       $('st-score').textContent = score;
       $('st-combo').textContent = bestCombo;
+      // 商店只在無盡模式結算後出現：本輪無盡賺到的積分按
+      // 2000:1 自動兌換成代幣入餘額（不歸零），玩家買完工具
+      // 可直接再開一輪無盡，如此循環。
+      if (wave >= 10) {
+        lastEndlessScore = endlessScore;
+        lastTokens = Math.floor(endlessScore / TOKEN_RATE);
+        tokens += lastTokens;
+        $('shop').hidden = false;
+        renderShop();
+      } else {
+        $('shop').hidden = true;
+      }
       $('ov-over').hidden = false;
       $('hud').hidden = true; $('timewrap').hidden = true;
       $('vig').className = '';
+      syncTools();
+    }
+
+    /* ---------------- 無盡商店 ---------------- */
+    function renderShop() {
+      $('shop-round').textContent = lastEndlessScore;
+      $('shop-tokens').textContent = lastTokens;
+      $('shop-balance').textContent = tokens;
+      $('stock-spray').textContent = inv.spray > 0 ? '（持有 ×' + inv.spray + '）' : '';
+      $('stock-shock').textContent = inv.shock > 0 ? '（持有 ×' + inv.shock + '）' : '';
+      const bs = $('buy-spray'), bk = $('buy-shock');
+      bs.disabled = tokens < PRICE.spray;
+      bs.textContent = PRICE.spray + ' 代幣' + (tokens < PRICE.spray ? '（不足）' : '');
+      bk.disabled = tokens < PRICE.shock;
+      bk.textContent = PRICE.shock + ' 代幣' + (tokens < PRICE.shock ? '（不足）' : '');
+      shoeBtn($('buy-big'), 'big');
+      shoeBtn($('buy-fire'), 'fire');
+      const bn = $('buy-normal');
+      bn.disabled = equippedShoe === 'normal';
+      bn.textContent = equippedShoe === 'normal' ? '已裝備' : '裝備';
+    }
+    function shoeBtn(btn, key) {
+      if (equippedShoe === key) { btn.disabled = true; btn.textContent = '已裝備'; }
+      else if (ownedShoes[key]) { btn.disabled = false; btn.textContent = '裝備'; }
+      else {
+        btn.disabled = tokens < PRICE[key];
+        btn.textContent = PRICE[key] + ' 代幣' + (tokens < PRICE[key] ? '（不足）' : '');
+      }
+    }
+    function buyItem(key) {
+      if (tokens < PRICE[key]) return;
+      tokens -= PRICE[key];
+      inv[key]++;
+      sTone(660, .12, 'triangle', .2, 0); sTone(990, .16, 'triangle', .18, .07);
+      renderShop();
+    }
+    function buyShoe(key) {
+      if (ownedShoes[key]) { equippedShoe = key; }
+      else if (tokens >= PRICE[key]) { tokens -= PRICE[key]; ownedShoes[key] = true; equippedShoe = key; }
+      else return;
+      sTone(660, .12, 'triangle', .2, 0); sTone(880, .18, 'triangle', .2, .08);
+      renderShop();
+    }
+    // 商店買完之後直接再開一輪無盡：不重置全場分數與商店狀態，
+    // 只清走上一輪剩下的蟑螂，由 startWave(10) 重新放滿 156 隻。
+    function continueEndless() {
+      $('ov-over').hidden = true;
+      $('hud').hidden = false; $('timewrap').hidden = false;
+      roaches = [];
+      resize();
+      ac();
+      startWave(10);
+    }
+    // 一次性工具按鈕列：只在無盡模式進行中、且有庫存時顯示
+    function syncTools() {
+      const show = state === ST.PLAY && endless;
+      $('tools').hidden = !show;
+      if (show) {
+        $('btn-spray').hidden = inv.spray <= 0;
+        $('btn-shock').hidden = inv.shock <= 0;
+        $('n-spray').textContent = inv.spray;
+        $('n-shock').textContent = inv.shock;
+      }
+    }
+    function useSpray() {
+      if (state !== ST.PLAY || !endless || inv.spray <= 0) return;
+      inv.spray--;
+      let n = 0;
+      for (const r of roaches) if (!r.dead) { killRoach(r, true); n++; }
+      popup(W / 2, H * 0.38, '殺蟲噴霧！全場 ' + n + ' 隻一掃而空！', '#c6f79a', true);
+      for (let i = 0; i < 26; i++) {
+        parts.push({ x: Math.random() * W, y: Math.random() * H * 0.8, vx: (Math.random() - .5) * 30, vy: 20 + Math.random() * 40, r: 6 + Math.random() * 10, life: 0, ttl: 0.6 + Math.random() * 0.4, col: 'rgba(198,247,154,0.5)', dust: true });
+      }
+      sTone(880, .25, 'sawtooth', .1, 0); sTone(1320, .3, 'triangle', .12, .08);
+      if (!reducedMotion) shake = Math.max(shake, 5);
+      syncTools();
+    }
+    function useShock() {
+      if (state !== ST.PLAY || !endless || inv.shock <= 0) return;
+      inv.shock--;
+      const R = 250;
+      let n = 0;
+      for (const r of roaches) if (!r.dead && Math.hypot(r.x - foot.x, r.y - foot.y) < R + r.size * 0.3) { killRoach(r, true); n++; }
+      rings.push({ x: foot.x, y: foot.y, r: 10, maxR: R, life: 0, ttl: 0.45 });
+      popup(foot.x, Math.max(60, foot.y - 110), '衝擊波！震死 ' + n + ' 隻！', '#9fd8ff', true);
+      sThud(true); sTone(160, .3, 'sine', .3, 0);
+      if (!reducedMotion) shake = Math.max(shake, 10);
+      hitStop = Math.max(hitStop, 0.05);
+      syncTools();
     }
     function aliveCount() { return roaches.filter(r => !r.dead).length + spawnQueue; }
     function resetGame() {
       score = 0; totalKills = 0; combo = 0; bestCombo = 0;
       endless = false; endlessKills = 0; endlessSpawnT = 0;
       roaches = []; corpses = []; stains = []; parts = []; popups = [];
+      rings = []; burnFx = [];
       shake = 0; hitStop = 0;
     }
     function beginRun() { startRun(1); }
@@ -1219,6 +1453,7 @@
       $('timebar').className = isLowTime() ? 'low' : '';
       $('h-left-chip').className = 'chip' + ((endless || aliveCount() > 0) && isLowTime() ? ' warn' : '');
       $('vig').className = isLowTime() ? 'low' : '';
+      syncTools();
     }
 
     /* ---------------- 繪畫：地板 ---------------- */
@@ -1278,6 +1513,38 @@
     function drawCorpse(c) {
       ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.angle);
       const L = c.size, Wd = L * 0.52;
+      if (c.charred) {
+        // 燒焦屍體：全黑炭化——黑色焦痕墊、焦黑縮起的屍身、
+        // 近黑的攣曲腳與脆裂黑翼，並有暗紅餘燼裂紋；與一般屍體
+        // 的啡色肚皮（#a8845c）完全不同，一眼可辨是燒死的。
+        ctx.fillStyle = 'rgba(12,9,6,0.55)';
+        ctx.beginPath(); ctx.ellipse(0, 0, Wd * 1.0, L * 0.62, 0.3, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(20,14,8,0.5)';
+        ctx.beginPath(); ctx.ellipse(3, 2, Wd * 0.72, L * 0.45, -0.4, 0, 7); ctx.fill();
+        ctx.fillStyle = '#14100b';
+        ctx.beginPath(); ctx.ellipse(0, 0, Wd * 0.4, L * 0.38, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#211a12';
+        ctx.beginPath(); ctx.ellipse(0, 0, Wd * 0.28, L * 0.3, 0, 0, 7); ctx.fill();
+        // 餘燼裂紋：暗紅細線
+        ctx.strokeStyle = 'rgba(190,60,10,.55)'; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(-Wd * 0.18, -L * 0.2); ctx.lineTo(-Wd * 0.04, 0); ctx.lineTo(-Wd * 0.16, L * 0.18); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(Wd * 0.2, -L * 0.14); ctx.lineTo(Wd * 0.06, L * 0.06); ctx.stroke();
+        ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 1.3;
+        for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(-Wd * 0.24, i * L * 0.12); ctx.lineTo(Wd * 0.24, i * L * 0.12); ctx.stroke(); }
+        // 燒到攣埋的黑腳（比一般屍體更短更曲）
+        ctx.strokeStyle = '#0a0705'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+        for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 3; i++) {
+          const yy = -L * 0.2 + i * L * 0.18;
+          ctx.beginPath(); ctx.moveTo(s * Wd * 0.32, yy);
+          ctx.quadraticCurveTo(s * Wd * 0.52, yy - 6, s * Wd * 0.38, yy - 13); ctx.stroke();
+        }
+        // 脆裂黑翼
+        ctx.fillStyle = 'rgba(16,11,7,.92)';
+        ctx.beginPath(); ctx.ellipse(-Wd * 0.4, -L * 0.08, Wd * 0.19, L * 0.28, 0.7, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(Wd * 0.4, -L * 0.08, Wd * 0.19, L * 0.28, -0.7, 0, 7); ctx.fill();
+        ctx.restore();
+        return;
+      }
       // 爆漿墊
       ctx.fillStyle = 'rgba(96,102,26,0.5)';
       ctx.beginPath(); ctx.ellipse(0, 0, Wd * 0.95, L * 0.6, 0.3, 0, 7); ctx.fill();
@@ -1302,6 +1569,47 @@
       ctx.beginPath(); ctx.ellipse(-Wd * 0.42, -L * 0.08, Wd * 0.2, L * 0.3, 0.7, 0, 7); ctx.fill();
       ctx.beginPath(); ctx.ellipse(Wd * 0.42, -L * 0.08, Wd * 0.2, L * 0.3, -0.7, 0, 7); ctx.fill();
       ctx.restore();
+    }
+    /* 燃燒動畫：在燒焦屍體位置繪製閃動火舌＋火光暈，強度隨
+       burnFx 剩餘時間先盛後衰，燒完火舌消失，只剩焦黑屍體。
+       火舌高度以 seed＋elapsed 做偽隨機閃動，每幀形狀都不同。 */
+    function drawBurnFx() {
+      for (const b of burnFx) {
+        const u = 1 - b.life / b.ttl;               // 1 → 0
+        const flick = 0.75 + 0.25 * Math.sin(elapsed * 41 + b.seed * 7) * Math.sin(elapsed * 27 + b.seed * 3);
+        const L = b.size, Wd = L * 0.52;
+        ctx.save(); ctx.translate(b.x, b.y);
+        // 火光暈
+        ctx.globalAlpha = 0.35 * u * flick;
+        ctx.fillStyle = '#ff7a1a';
+        ctx.beginPath(); ctx.ellipse(0, 0, Wd * 1.15, L * 0.72, 0, 0, 7); ctx.fill();
+        // 外層火舌（橙紅）
+        ctx.globalAlpha = 0.85 * Math.min(1, u + 0.25) * flick;
+        ctx.fillStyle = '#e63e06';
+        for (let i = -1; i <= 1; i++) {
+          const fx = i * Wd * 0.42, fh = L * (0.55 + 0.3 * u) * (0.8 + 0.35 * Math.sin(elapsed * 33 + b.seed + i * 2.4));
+          ctx.beginPath();
+          ctx.moveTo(fx - Wd * 0.22, 2);
+          ctx.quadraticCurveTo(fx - Wd * 0.2, -fh * 0.55, fx + Math.sin(elapsed * 19 + b.seed + i) * 3, -fh);
+          ctx.quadraticCurveTo(fx + Wd * 0.2, -fh * 0.55, fx + Wd * 0.22, 2);
+          ctx.quadraticCurveTo(fx, L * 0.1, fx - Wd * 0.22, 2);
+          ctx.fill();
+        }
+        // 內層火舌（黃）
+        ctx.globalAlpha = 0.9 * Math.min(1, u + 0.2) * flick;
+        ctx.fillStyle = '#ffcf3d';
+        for (let i = -1; i <= 1; i += 2) {
+          const fx = i * Wd * 0.26, fh = L * (0.34 + 0.2 * u) * (0.8 + 0.3 * Math.cos(elapsed * 37 + b.seed + i));
+          ctx.beginPath();
+          ctx.moveTo(fx - Wd * 0.13, 0);
+          ctx.quadraticCurveTo(fx, -fh * 0.6, fx + 2, -fh);
+          ctx.quadraticCurveTo(fx + Wd * 0.13, -fh * 0.5, fx + Wd * 0.13, 0);
+          ctx.quadraticCurveTo(fx, L * 0.07, fx - Wd * 0.13, 0);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
     }
 
     /* ---------------- 繪畫：活曱甴 ---------------- */
@@ -1397,7 +1705,8 @@
       while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
       foot.angle += da * Math.min(1, dt * 7);
 
-      const sc = (1 + lift * 0.38) * (1 - squash * 0.5);
+      // 大範圍擊殺鞋：鞋身整體放大，外觀一眼可辨
+      const sc = (1 + lift * 0.38) * (1 - squash * 0.5) * (equippedShoe === 'big' ? 1.3 : 1);
       const shScale = 1 - lift * 0.45, shOff = lift * 26;
 
       ctx.save();
@@ -1436,11 +1745,34 @@
       // 鞋底黑邊
       ctx.fillStyle = '#101216';
       roundShoe(ctx, 46, 68); ctx.fill();
-      // 深藍布面（同相片隻拖鞋）
+      // 布面顏色跟裝備走：普通拖鞋深藍、大範圍擊殺鞋酒紅、噴火鞋橙紅
       const sg = ctx.createLinearGradient(-40, 0, 40, 0);
-      sg.addColorStop(0, '#232c47'); sg.addColorStop(0.45, '#35436b'); sg.addColorStop(0.75, '#2a3557'); sg.addColorStop(1, '#1b2340');
+      if (equippedShoe === 'fire') { sg.addColorStop(0, '#8a2a06'); sg.addColorStop(0.45, '#e65c0d'); sg.addColorStop(0.75, '#c33d08'); sg.addColorStop(1, '#6e1e04'); }
+      else if (equippedShoe === 'big') { sg.addColorStop(0, '#4a1030'); sg.addColorStop(0.45, '#8e2350'); sg.addColorStop(0.75, '#701b40'); sg.addColorStop(1, '#38091f'); }
+      else { sg.addColorStop(0, '#232c47'); sg.addColorStop(0.45, '#35436b'); sg.addColorStop(0.75, '#2a3557'); sg.addColorStop(1, '#1b2340'); }
       ctx.fillStyle = sg;
       roundShoe(ctx, 41, 63); ctx.fill();
+      // 噴火鞋：鞋頭火焰紋
+      if (equippedShoe === 'fire') {
+        ctx.fillStyle = '#ffb03a';
+        for (const fx of [-16, 0, 16]) {
+          ctx.beginPath();
+          ctx.moveTo(fx - 6, -16);
+          ctx.quadraticCurveTo(fx - 7, -32, fx, -42);
+          ctx.quadraticCurveTo(fx + 7, -32, fx + 6, -16);
+          ctx.quadraticCurveTo(fx, -11, fx - 6, -16);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#ffdf6b';
+        for (const fx of [-16, 0, 16]) {
+          ctx.beginPath();
+          ctx.moveTo(fx - 3, -18);
+          ctx.quadraticCurveTo(fx - 3.5, -27, fx, -32);
+          ctx.quadraticCurveTo(fx + 3.5, -27, fx + 3, -18);
+          ctx.quadraticCurveTo(fx, -15, fx - 3, -18);
+          ctx.fill();
+        }
+      }
       // 布紋摺痕
       ctx.strokeStyle = 'rgba(10,12,26,.4)'; ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.moveTo(-24, -34); ctx.quadraticCurveTo(-4, -22, 16, -36); ctx.stroke();
@@ -1474,10 +1806,26 @@
     function frame(now) {
       requestAnimationFrame(frame);
       let dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+      // 每幀開頭再執一次粒子上限（主路徑中段嗰次之外）：上一幀
+      // 在 render 階段（踩擊結算）新噴的粒子，今幀繪製前先截頂，
+      // 確保任何一幀要繪製的粒子數都嚴格有上限
+      if (parts.length > 850) parts.splice(0, parts.length - 850);
       if (state === ST.PAUSE) { render(0); return; }
       // 慢鏡 / 定格（爽感來源）
       if (slowmoTimer > 0) { slowmoTimer -= dt; if (slowmoTimer <= 0) slowmo = 1; }
-      if (hitStop > 0) { hitStop -= dt; render(0); return; }
+      if (hitStop > 0) {
+        hitStop -= dt;
+        // 噴火鞋專屬修正（密集場面實機問題）：定格期間普通鞋照舊
+        // render(0) 凍結一切（節奏不變）；但噴火鞋在無盡密集場面
+        // 每次踩擊都多殺並觸發定格，若照樣凍結踩擊動畫時鐘
+        // （stompT／cooldown／腳的彈簧跟隨），落腳動畫會被逐擊
+        // 拉長、期間撳踩全被閘門丟棄，實際攻速遠慢過普通鞋。
+        // 故噴火鞋在定格期間只凍結世界（曱甴、粒子、計時），
+        // 隻腳的動畫時鐘以真實 dt 照常推進——定格的擊殺感保留，
+        // 但不再吃掉攻擊速度。普通鞋路徑完全未改。
+        render(equippedShoe === 'fire' ? dt * slowmo : 0);
+        return;
+      }
       dt *= slowmo;
       elapsed += dt;
 
@@ -1507,11 +1855,48 @@
         p.life += dt;
         p.x += p.vx * dt; p.y += p.vy * dt;
         p.vx *= 0.88; p.vy *= 0.88;
-        if (!p.dust && p.life >= p.ttl && stains.length < 900) {
+        if (!p.dust && !p.flame && !p.smoke && p.life >= p.ttl && stains.length < 900) {
           stains.push({ x: p.x, y: p.y, r: p.r * 0.9, a: 0.16, col: '#5c6416' });
         }
       }
       parts = parts.filter(p => p.life < p.ttl);
+      // 粒子總量硬上限：無論邊種擊殺組合，每幀繪製的粒子都有頂，
+      // 幀率不會被粒子數拖垮（遊戲時鐘靠 dt 累積，幀率一跌踩擊
+      // 動畫在真實時間就會變慢，係密集場面「踩唔到」的主因之一）
+      if (parts.length > 850) parts.splice(0, parts.length - 850);
+      // 燃燒動畫推進：著火期間持續噴細火焰＋灰煙，燒完自動移除，
+      // 地下只剩 drawCorpse 以 charred 渲染的焦黑屍體
+      for (const b of burnFx) {
+        b.life += dt;
+        // 噴粒子機率大幅調低（0.7/0.4 → 0.16/0.07）：密集場面可
+        // 同時有數十個 burnFx，原機率每幀噴近百粒，粒子總量以千
+        // 計，拖垮幀率兼拖慢遊戲時鐘。火舌本體由 drawBurnFx 繪製，
+        // 不靠粒子，調低後燃燒視覺仍然完整。
+        if (Math.random() < 0.16) {
+          parts.push({ x: b.x + (Math.random() - .5) * b.size * 0.5, y: b.y - 2, vx: (Math.random() - .5) * 14, vy: -40 - Math.random() * 36, r: 2.5 + Math.random() * 4, life: 0, ttl: 0.28 + Math.random() * 0.25, col: ['#ff7a1a', '#ffa41a', '#ffcf3d'][Math.floor(Math.random() * 3)], flame: true });
+        }
+        if (Math.random() < 0.07) {
+          parts.push({ x: b.x + (Math.random() - .5) * 18, y: b.y - 8, vx: (Math.random() - .5) * 12, vy: -30 - Math.random() * 30, r: 3.5 + Math.random() * 5, life: 0, ttl: 0.5 + Math.random() * 0.4, col: 'rgba(70,64,60,0.5)', smoke: true });
+        }
+      }
+      burnFx = burnFx.filter(b => b.life < b.ttl);
+      // 衝擊波光環擴散；火焰衝擊波的火環擴散時沿環邊不斷噴出
+      // 火焰粒子，令成圈火浪肉眼可見地由落點推向外
+      for (const g of rings) {
+        g.life += dt; g.r = 10 + (g.maxR - 10) * Math.min(1, g.life / g.ttl);
+        if (g.flame) {
+          for (let i = 0; i < 4; i++) {
+            const a = Math.random() * Math.PI * 2;
+            parts.push({
+              x: g.x + Math.cos(a) * g.r, y: g.y + Math.sin(a) * g.r * 0.82,
+              vx: Math.cos(a) * 46, vy: Math.sin(a) * 46 - 34,
+              r: 3 + Math.random() * 5.5, life: 0, ttl: 0.3 + Math.random() * 0.3,
+              col: ['#ff7a1a', '#ffa41a', '#ffcf3d', '#e63e06'][Math.floor(Math.random() * 4)], flame: true
+            });
+          }
+        }
+      }
+      rings = rings.filter(g => g.life < g.ttl);
       for (const p of popups) { p.life += dt; p.y -= 44 * dt; }
       popups = popups.filter(p => p.life < p.ttl);
       if (shake > 0) shake = Math.max(0, shake - dt * 26);
@@ -1522,9 +1907,31 @@
       if (shake > 0 && !reducedMotion) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
       drawFloor();
       drawStainsAndCorpses();
+      drawBurnFx();
       // 活曱甴（按 y 排序，遮擋自然啲）
       const sorted = [...roaches].sort((a, b) => a.y - b.y);
       for (const r of sorted) drawRoach(r);
+      // 衝擊波光環：普通衝擊波是藍色震波；噴火鞋的火焰衝擊波是
+      // 橙紅雙層火環，兩者一眼可分
+      for (const g of rings) {
+        const u = g.life / g.ttl;
+        if (g.flame) {
+          ctx.globalAlpha = (1 - u) * 0.55;
+          ctx.strokeStyle = '#e63e06'; ctx.lineWidth = 15 * (1 - u) + 4;
+          ctx.beginPath(); ctx.ellipse(g.x, g.y, g.r, g.r * 0.82, 0, 0, 7); ctx.stroke();
+          ctx.globalAlpha = (1 - u) * 0.9;
+          ctx.strokeStyle = '#ffa41a'; ctx.lineWidth = 7 * (1 - u) + 2;
+          ctx.beginPath(); ctx.ellipse(g.x, g.y, g.r, g.r * 0.82, 0, 0, 7); ctx.stroke();
+          ctx.globalAlpha = (1 - u) * 0.95;
+          ctx.strokeStyle = '#ffdf6b'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.ellipse(g.x, g.y, Math.max(1, g.r - 6), Math.max(1, (g.r - 6) * 0.82), 0, 0, 7); ctx.stroke();
+        } else {
+          ctx.globalAlpha = (1 - u) * 0.8;
+          ctx.strokeStyle = '#9fd8ff'; ctx.lineWidth = 6 * (1 - u) + 1;
+          ctx.beginPath(); ctx.ellipse(g.x, g.y, g.r, g.r * 0.82, 0, 0, 7); ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
       // 粒子
       for (const p of parts) {
         const u = 1 - p.life / p.ttl;
@@ -1642,8 +2049,14 @@
 
     /* ---------------- 按鈕 ---------------- */
     $('btn-start').addEventListener('click', beginRun);
-    $('btn-dev-wave10').addEventListener('click', () => startRun(10));
-    $('btn-dev-wave10-pause').addEventListener('click', () => startRun(10));
+    $('btn-spray').addEventListener('click', useSpray);
+    $('btn-shock').addEventListener('click', useShock);
+    $('buy-spray').addEventListener('click', () => buyItem('spray'));
+    $('buy-shock').addEventListener('click', () => buyItem('shock'));
+    $('buy-big').addEventListener('click', () => buyShoe('big'));
+    $('buy-fire').addEventListener('click', () => buyShoe('fire'));
+    $('buy-normal').addEventListener('click', () => { equippedShoe = 'normal'; sTone(660, .12, 'triangle', .18, 0); renderShop(); });
+    $('btn-continue-endless').addEventListener('click', continueEndless);
     $('btn-skip-intro').addEventListener('click', endIntro);
     $('btn-replay-intro').addEventListener('click', () => { ac(); playIntro(); });
     $('btn-again').addEventListener('click', beginRun);
