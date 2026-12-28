@@ -1017,11 +1017,13 @@
       dustPuff(hx, hy);
       if (!reducedMotion) shake = Math.max(shake, 3.5);
       let hitAny = false;
-      const R = 56;
+      // 判定閾值已明顯放寬：基礎半徑 56 → 88，體型加成 0.32 → 0.55。
+      // 蟑螂只要大部分進入鞋底範圍、甚至擦邊都算踩中，不需要像素級對準。
+      const R = 88;
       for (const r of roaches) {
         if (r.dead) continue;
         const d = Math.hypot(r.x - hx, r.y - hy);
-        if (d < R + r.size * 0.32) {
+        if (d < R + r.size * 0.55) {
           hitAny = true;
           r.hp--;
           if (r.hp <= 0) {
