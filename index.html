@@ -784,8 +784,11 @@
     // 數量：頭 6 波指數增長 3,6,12,24,48,96；之後每波 +20 線性增長，
     // 令挑戰持續上升，同時避免單波數量爆炸拖垮效能。
     const waveCount = n => n <= 6 ? 3 * Math.pow(2, n - 1) : 96 + (n - 6) * 20;
-    // 時間：隨數量增加，後段波次上限放寬至 240 秒，保證理論上踩得完
-    const waveTime = n => Math.min(240, 13 + waveCount(n) * 1.35);
+    // 時間：按玩家實測用量（約舊限時的兩成）再收緊至約實測的 1.2 倍——
+    // 基礎 3 秒、每隻約 0.34 秒、上限 60 秒，踩完時只剩約一至兩成時間
+    const waveTime = n => Math.min(60, 3 + waveCount(n) * 0.34);
+    // 低時間警告改為比例觸發：剩餘低於 30% 才警告，避免短波次開波即誤觸
+    const isLowTime = () => state === ST.PLAY && timeTotal > 0 && timeLeft / timeTotal < 0.3;
 
     /* ---------------- 隻腳 ---------------- */
     const foot = {
@@ -1036,9 +1039,9 @@
       $('h-score').textContent = score;
       const pct = Math.max(0, timeLeft / timeTotal * 100);
       $('timebar').style.width = pct + '%';
-      $('timebar').className = timeLeft <= 5.5 && state === ST.PLAY ? 'low' : '';
-      $('h-left-chip').className = 'chip' + (aliveCount() > 0 && timeLeft <= 5.5 && state === ST.PLAY ? ' warn' : '');
-      $('vig').className = (state === ST.PLAY && timeLeft <= 5.5) ? 'low' : '';
+      $('timebar').className = isLowTime() ? 'low' : '';
+      $('h-left-chip').className = 'chip' + (aliveCount() > 0 && isLowTime() ? ' warn' : '');
+      $('vig').className = isLowTime() ? 'low' : '';
     }
 
     /* ---------------- 繪畫：地板 ---------------- */
@@ -1301,7 +1304,7 @@
       if (state === ST.PLAY) {
         timeLeft -= dt;
         const sec = Math.ceil(timeLeft);
-        if (sec !== lastTickSec) { lastTickSec = sec; if (sec <= 5 && sec > 0) sTick(); }
+        if (sec !== lastTickSec) { lastTickSec = sec; if (isLowTime() && sec > 0) sTick(); }
         if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 0; }
         if (timeLeft <= 0) {
           timeLeft = 0;
