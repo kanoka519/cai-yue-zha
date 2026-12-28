@@ -34,7 +34,11 @@
         opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease;
       }
       #back-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-      #stage { position: fixed; inset: 0; }
+      /* 遊玩場景：結構上只佔 HUD 以下的區域。頂邊 = 安全區 + HUD 列 + 時間條
+         的總高度（HUD 列底邊 = 安全區+62，時間條底邊 = 安全區+72，再留 2px）。
+         HUD 區根本不在場景之內，蟑螂在場景內無論如何爬都不可能進入 HUD 區。
+         遊戲開始時 JS 會再用 HUD 的實際底邊量度校準一次（見 layoutScene）。 */
+      #stage { position: fixed; left: 0; right: 0; bottom: 0; top: calc(env(safe-area-inset-top, 0px) + 74px); }
       canvas { display: block; width: 100%; height: 100%; cursor: none; }
 
       /* ---------- HUD ---------- */
@@ -706,27 +710,31 @@
     }
     floorImg.onload = () => { makeFloorTile(); };
 
-    /* ---- HUD 禁區：曱甴永遠唔可以爬入頂部 HUD＋時間條覆蓋嘅區域 ----
-       以畫布／視窗座標計：禁區下界 = HUD 與時間條兩者較低的底邊 + 26px 安全邊距，
-       HUD 隱藏時用 96px 保底（安全區 + 籌碼列 + 時間條的大約高度），
-       並封頂在畫面高度 38%，細螢幕也不會吃掉太多地板。 */
-    let PLAY_TOP = 122;
-    function computePlayTop() {
-      let bottom = 96;
+    /* ---- 場景佈局：畫布只佔 HUD 以下的區域（結構性禁區） ----
+       #stage 的 CSS top 已按安全區＋HUD 列＋時間條高度計算；遊戲開始、
+       HUD 顯示後再用 HUD／時間條的實際底邊量度一次並寫入 stage.top，
+       確保場景頂邊緊貼 HUD 底邊。所有遊戲座標都是場景（畫布）內的座標：
+       y=0 就是 HUD 正下方嗰條線，HUD 區根本不屬於場景，
+       蟑螂、腳、地板無論如何都不可能出現在 HUD 區。 */
+    const stageEl = document.getElementById('stage');
+    let sceneRect = { left: 0, top: 0 };
+    function layoutScene() {
       const hudEl = document.getElementById('hud');
       const twEl = document.getElementById('timewrap');
+      let bottom = 0;
       if (hudEl && !hudEl.hidden) bottom = Math.max(bottom, hudEl.getBoundingClientRect().bottom);
       if (twEl && !twEl.hidden) bottom = Math.max(bottom, twEl.getBoundingClientRect().bottom);
-      PLAY_TOP = Math.max(96, Math.min(Math.round(bottom + 26), Math.floor((H || window.innerHeight) * 0.38)));
-      return PLAY_TOP;
+      if (bottom > 0) stageEl.style.top = Math.ceil(bottom + 2) + 'px';
+      const r = stageEl.getBoundingClientRect();
+      sceneRect = { left: r.left, top: r.top };
     }
     function resize() {
+      layoutScene();
       DPR = Math.min(window.devicePixelRatio || 1, 2);
-      W = window.innerWidth; H = window.innerHeight;
+      W = stageEl.clientWidth; H = stageEl.clientHeight;
       cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       if (floorImg.complete && floorImg.naturalWidth) makeFloorTile();
-      computePlayTop();
     }
     window.addEventListener('resize', resize);
     resize();
@@ -833,20 +841,24 @@
 
     /* ---------------- 隻腳 ---------------- */
     const foot = {
-      x: innerWidth / 2, y: innerHeight * 0.62,
-      tx: innerWidth / 2, ty: innerHeight * 0.62,
+      x: 0, y: 0,
+      tx: 0, ty: 0,
       angle: -Math.PI / 2, lift: 0, stompT: -1, cooldown: 0,
       vx: 0, vy: 0
     };
     let pointerSeen = false;
 
     function setTarget(x, y) {
-      foot.tx = x; foot.ty = y; pointerSeen = true;
+      // 目標鉗制在場景之內：腳最盡只能去到場景頂邊（HUD 正下方），不會伸入 HUD 區
+      foot.tx = Math.max(14, Math.min(Math.max(14, W - 14), x));
+      foot.ty = Math.max(30, Math.min(Math.max(30, H - 8), y));
+      pointerSeen = true;
     }
-    window.addEventListener('pointermove', e => setTarget(e.clientX, e.clientY), { passive: true });
+    // 指標事件是視窗座標，要先減去場景左上角，換算成場景內座標
+    window.addEventListener('pointermove', e => setTarget(e.clientX - sceneRect.left, e.clientY - sceneRect.top), { passive: true });
     window.addEventListener('pointerdown', e => {
       if (e.target.closest('button') || e.target.closest('.overlay')) return;
-      setTarget(e.clientX, e.clientY);
+      setTarget(e.clientX - sceneRect.left, e.clientY - sceneRect.top);
       tryStomp();
     });
     // 防止手機 double-tap zoom / 捲動
@@ -909,24 +921,23 @@
       else if (wave >= 2 && r < 0.45) kind = 'baby';
       let x, y;
       const m = 34;
-      const topY = computePlayTop();
       if (scatter) {
-        // 一次過出曬：成波即刻散佈喺 HUD 禁區以下的地板，唔使等逐隻爬入嚟
+        // 一次過出曬：成波即刻散佈喺場景內的地板（場景本身已在 HUD 之下，y 由 0 起計）
         x = m + Math.random() * Math.max(10, W - 2 * m);
-        y = topY + Math.random() * Math.max(10, H - topY - 46);
+        y = 16 + Math.random() * Math.max(10, H - 62);
         // 唔好一出世就貼正隻腳底
         if (Math.hypot(x - foot.x, y - foot.y) < 78) {
           x = Math.min(W - m, Math.max(m, x + (x < W / 2 ? 110 : -110)));
-          y = Math.min(H - 40, Math.max(topY, y + (y < (topY + H) / 2 ? 90 : -90)));
+          y = Math.min(H - 40, Math.max(16, y + (y < H / 2 ? 90 : -90)));
         }
       } else {
         const edge = Math.floor(Math.random() * 4);
-        if (edge === 0) { x = m + Math.random() * (W - 2 * m); y = topY + 4; }            // 禁區下界（原牆腳位已被 HUD 遮住，改由禁區邊爬入）
-        else if (edge === 1) { x = -20; y = topY + Math.random() * Math.max(10, H - topY - 60); }
-        else if (edge === 2) { x = W + 20; y = topY + Math.random() * Math.max(10, H - topY - 60); }
+        if (edge === 0) { x = m + Math.random() * (W - 2 * m); y = 8; }            // 由場景頂邊（HUD 正下方嗰條線）爬入
+        else if (edge === 1) { x = -20; y = 10 + Math.random() * Math.max(10, H - 70); }
+        else if (edge === 2) { x = W + 20; y = 10 + Math.random() * Math.max(10, H - 70); }
         else { x = Math.random() < .5 ? 24 : W - 24; y = H - 30; }
       }
-      y = Math.max(topY, y);
+      y = Math.max(8, y);
       const size = kind === 'tough' ? 62 : kind === 'baby' ? 30 : 46;
       return {
         id: roachId++, kind, x, y,
@@ -966,11 +977,13 @@
       r.x += Math.cos(r.angle) * r.speed * dt;
       r.y += Math.sin(r.angle) * r.speed * dt;
       r.legPhase += r.speed * dt * 0.55;
-      // 唔好走出畫面（除咗啱啱入場）；頂部改為 HUD 禁區下界：鉗制 + 反彈，永遠爬唔入 HUD 區
+      // 唔好走出場景（除咗啱啱入場）；場景頂邊（y=0）就在 HUD 正下方，
+      // 爬到頂只會沿場景邊界反彈——嗰邊以外根本唔屬於場景，冇可能爬入 HUD 區
       const m = 20;
       if (r.x < m) { r.x = m; r.angle = Math.PI - r.angle; }
       if (r.x > W - m) { r.x = W - m; r.angle = Math.PI - r.angle; }
-      if (r.y < PLAY_TOP) { r.y = PLAY_TOP; r.angle = -r.angle; if (Math.sin(r.angle) < 0) r.angle = -r.angle; }
+      const topM = Math.max(18, r.size * 0.5);
+      if (r.y < topM) { r.y = topM; r.angle = -r.angle; if (Math.sin(r.angle) < 0) r.angle = -r.angle; }
       if (r.y > H - m) { r.y = H - m; r.angle = -r.angle; }
     }
 
@@ -1063,7 +1076,6 @@
       b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
     }
     function startWave(n) {
-      computePlayTop();
       wave = n;
       const count = waveCount(n);
       spawnQueue = 0;
@@ -1112,7 +1124,7 @@
       $('ov-intro').hidden = true;
       $('ov-start').hidden = true; $('ov-over').hidden = true; $('ov-pause').hidden = true;
       $('hud').hidden = false; $('timewrap').hidden = false;
-      computePlayTop();
+      resize();   // HUD 顯示後重新量度場景：頂邊緊貼 HUD 實際底邊，畫布尺寸跟隨場景
       if (!backTrapArmed) armBackTrap();
       ac();
       startWave(1);
@@ -1168,7 +1180,7 @@
       ctx.fillStyle = 'rgba(50,70,25,0.20)';
       ctx.beginPath(); ctx.ellipse(W * 0.05, 52, W * 0.09, 20, 0.3, 0, 7); ctx.fill();
       ctx.beginPath(); ctx.ellipse(W * 0.11, 44, W * 0.06, 14, -0.4, 0, 7); ctx.fill();
-      // 頂部牆腳線（曱甴喺呢度爬出嚟）
+      // 場景頂邊的牆腳線（緊貼 HUD 底邊之下，曱甴喺呢度爬入場景）
       ctx.fillStyle = '#efe6d8'; ctx.fillRect(0, 0, W, 20);
       ctx.fillStyle = 'rgba(120,95,60,.55)'; ctx.fillRect(0, 20, W, 3);
       ctx.fillStyle = 'rgba(60,35,8,.28)'; ctx.fillRect(0, 23, W, 9);
@@ -1283,6 +1295,9 @@
       foot.vx += ((foot.tx - foot.x) * k - foot.vx * damp) * dt;
       foot.vy += ((foot.ty - foot.y) * k - foot.vy * damp) * dt;
       foot.x += foot.vx * dt * 3.2; foot.y += foot.vy * dt * 3.2;
+      // 彈簧過衝都唔可以衝出場景範圍
+      foot.x = Math.max(0, Math.min(W, foot.x));
+      foot.y = Math.max(6, Math.min(H, foot.y));
       // 踩嘅動畫時間線：0–0.35 抬腳，0.35–0.5 砸落，0.5–1 回彈
       let lift = 0, squash = 0;
       if (foot.stompT >= 0) {
@@ -1561,8 +1576,8 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && state === ST.PLAY) { state = ST.PAUSE; $('ov-pause').hidden = false; }
     });
-    // 選單嗰陣隻腳都喺度（企喺地板等你）
-    foot.x = innerWidth / 2; foot.y = innerHeight * 0.6;
+    // 選單嗰陣隻腳都喺度（企喺場景地板等你）
+    foot.x = W / 2; foot.y = H * 0.55;
     foot.tx = foot.x; foot.ty = foot.y;
     // 開場動畫：一入頁就播（可跳過）
     playIntro();
