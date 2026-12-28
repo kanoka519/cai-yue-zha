@@ -10,10 +10,11 @@
       button { min-height: 2.25rem; }
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
       [hidden] { display: none !important; }
-      html, body { height: 100%; }
+      html, body { height: 100%; overscroll-behavior: none; }
       body {
         margin: 0;
         overflow: hidden;
+        overscroll-behavior-y: none;
         font-family: "PingFang TC", "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
         background: #17110b;
         color: #fff8ec;
@@ -21,6 +22,18 @@
         user-select: none;
         -webkit-user-select: none;
       }
+      /* 返回手勢被攔截時的提示 */
+      #back-toast {
+        position: fixed; left: 50%; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 22px);
+        transform: translateX(-50%) translateY(16px);
+        z-index: 30; max-width: calc(100vw - 32px);
+        background: rgba(24, 16, 8, .92); color: #ffe9c4;
+        border: 1px solid rgba(255, 226, 178, .35); border-radius: 999px;
+        padding: 10px 18px; font-size: 14.5px; font-weight: 700; white-space: nowrap;
+        box-shadow: 0 10px 28px rgba(0,0,0,.5);
+        opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease;
+      }
+      #back-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
       #stage { position: fixed; inset: 0; }
       canvas { display: block; width: 100%; height: 100%; cursor: none; }
 
@@ -395,6 +408,7 @@
     <div id="timewrap" hidden><div id="timebar"></div></div>
 
     <div id="banner"><div class="b1" id="banner-t1"></div><div class="b2" id="banner-t2"></div></div>
+    <div id="back-toast" role="status" aria-live="polite">仍在遊戲中 — 已為你攔住返回</div>
 
     <!-- INTRO：開場動畫 -->
     <div class="overlay" id="ov-intro" aria-label="開場動畫：一隻蟑螂突然出現，角色直接變成名畫《吶喊》的造型">
@@ -692,12 +706,27 @@
     }
     floorImg.onload = () => { makeFloorTile(); };
 
+    /* ---- HUD 禁區：曱甴永遠唔可以爬入頂部 HUD＋時間條覆蓋嘅區域 ----
+       以畫布／視窗座標計：禁區下界 = HUD 與時間條兩者較低的底邊 + 26px 安全邊距，
+       HUD 隱藏時用 96px 保底（安全區 + 籌碼列 + 時間條的大約高度），
+       並封頂在畫面高度 38%，細螢幕也不會吃掉太多地板。 */
+    let PLAY_TOP = 122;
+    function computePlayTop() {
+      let bottom = 96;
+      const hudEl = document.getElementById('hud');
+      const twEl = document.getElementById('timewrap');
+      if (hudEl && !hudEl.hidden) bottom = Math.max(bottom, hudEl.getBoundingClientRect().bottom);
+      if (twEl && !twEl.hidden) bottom = Math.max(bottom, twEl.getBoundingClientRect().bottom);
+      PLAY_TOP = Math.max(96, Math.min(Math.round(bottom + 26), Math.floor((H || window.innerHeight) * 0.38)));
+      return PLAY_TOP;
+    }
     function resize() {
       DPR = Math.min(window.devicePixelRatio || 1, 2);
       W = window.innerWidth; H = window.innerHeight;
       cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       if (floorImg.complete && floorImg.naturalWidth) makeFloorTile();
+      computePlayTop();
     }
     window.addEventListener('resize', resize);
     resize();
@@ -824,6 +853,46 @@
     document.addEventListener('gesturestart', e => e.preventDefault());
     document.addEventListener('dblclick', e => e.preventDefault());
 
+    /* ---------------- 攔截返回手勢（網頁層面做得到的全部） ----------------
+       組合：history.pushState 陷阱 + popstate 重新入棧並提示、
+       touch-action:none（CSS 已設）+ 遊戲中阻止 touchmove 預設行為、
+       overscroll-behavior:none（CSS 已設）、邊緣滑動起手即 preventDefault。
+       注意：Android 系統級手勢導航由系統處理，網頁無法保證 100% 阻擋，
+       以上是網頁 API 能做的全部攔截。 */
+    let backTrapArmed = false, backToastTimer = 0;
+    function showBackToast() {
+      const t = document.getElementById('back-toast');
+      if (!t) return;
+      t.classList.add('show');
+      clearTimeout(backToastTimer);
+      backToastTimer = setTimeout(() => t.classList.remove('show'), 1900);
+    }
+    function armBackTrap() {
+      try { history.pushState({ caiYueZha: 'game' }, ''); } catch (e) { }
+      backTrapArmed = true;
+    }
+    window.addEventListener('popstate', () => {
+      if (state === ST.PLAY || state === ST.BETWEEN || state === ST.PAUSE) {
+        // 玩家在遊戲中觸發了返回：重新入棧把他留住，並提示仍在遊戲中
+        armBackTrap();
+        showBackToast();
+      } else {
+        backTrapArmed = false;
+      }
+    });
+    // 遊戲進行中阻止觸控捲動／橡皮筋預設行為（按鈕與面板除外，確保仍可點按）
+    document.addEventListener('touchmove', e => {
+      if ((state === ST.PLAY || state === ST.BETWEEN) && !(e.target.closest && e.target.closest('button, .overlay'))) e.preventDefault();
+    }, { passive: false });
+    // 邊緣滑動（返回手勢通常由左右邊緣起手）：在遊戲區起手即擋下預設動作
+    document.addEventListener('touchstart', e => {
+      if (state !== ST.PLAY && state !== ST.BETWEEN) return;
+      if (e.target.closest && e.target.closest('button, .overlay')) return;
+      for (const t of e.changedTouches) {
+        if (t.clientX <= 28 || t.clientX >= window.innerWidth - 28) { e.preventDefault(); break; }
+      }
+    }, { passive: false });
+
     function tryStomp() {
       if (state !== ST.PLAY && state !== ST.BETWEEN) return;
       if (foot.stompT >= 0 || foot.cooldown > 0) return;
@@ -840,22 +909,24 @@
       else if (wave >= 2 && r < 0.45) kind = 'baby';
       let x, y;
       const m = 34;
+      const topY = computePlayTop();
       if (scatter) {
-        // 一次過出曬：成波即刻散佈喺成塊地板，唔使等逐隻爬入嚟
+        // 一次過出曬：成波即刻散佈喺 HUD 禁區以下的地板，唔使等逐隻爬入嚟
         x = m + Math.random() * Math.max(10, W - 2 * m);
-        y = 78 + Math.random() * Math.max(10, H - 78 - 46);
+        y = topY + Math.random() * Math.max(10, H - topY - 46);
         // 唔好一出世就貼正隻腳底
         if (Math.hypot(x - foot.x, y - foot.y) < 78) {
           x = Math.min(W - m, Math.max(m, x + (x < W / 2 ? 110 : -110)));
-          y = Math.min(H - 40, Math.max(78, y + (y < H / 2 ? 90 : -90)));
+          y = Math.min(H - 40, Math.max(topY, y + (y < (topY + H) / 2 ? 90 : -90)));
         }
       } else {
         const edge = Math.floor(Math.random() * 4);
-        if (edge === 0) { x = m + Math.random() * (W - 2 * m); y = 44; }            // 牆腳
-        else if (edge === 1) { x = -20; y = 80 + Math.random() * (H - 160); }
-        else if (edge === 2) { x = W + 20; y = 80 + Math.random() * (H - 160); }
+        if (edge === 0) { x = m + Math.random() * (W - 2 * m); y = topY + 4; }            // 禁區下界（原牆腳位已被 HUD 遮住，改由禁區邊爬入）
+        else if (edge === 1) { x = -20; y = topY + Math.random() * Math.max(10, H - topY - 60); }
+        else if (edge === 2) { x = W + 20; y = topY + Math.random() * Math.max(10, H - topY - 60); }
         else { x = Math.random() < .5 ? 24 : W - 24; y = H - 30; }
       }
+      y = Math.max(topY, y);
       const size = kind === 'tough' ? 62 : kind === 'baby' ? 30 : 46;
       return {
         id: roachId++, kind, x, y,
@@ -895,11 +966,11 @@
       r.x += Math.cos(r.angle) * r.speed * dt;
       r.y += Math.sin(r.angle) * r.speed * dt;
       r.legPhase += r.speed * dt * 0.55;
-      // 唔好走出畫面（除咗啱啱入場）
+      // 唔好走出畫面（除咗啱啱入場）；頂部改為 HUD 禁區下界：鉗制 + 反彈，永遠爬唔入 HUD 區
       const m = 20;
       if (r.x < m) { r.x = m; r.angle = Math.PI - r.angle; }
       if (r.x > W - m) { r.x = W - m; r.angle = Math.PI - r.angle; }
-      if (r.y < 40) { r.y = 40; r.angle = -r.angle; }
+      if (r.y < PLAY_TOP) { r.y = PLAY_TOP; r.angle = -r.angle; if (Math.sin(r.angle) < 0) r.angle = -r.angle; }
       if (r.y > H - m) { r.y = H - m; r.angle = -r.angle; }
     }
 
@@ -992,6 +1063,7 @@
       b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
     }
     function startWave(n) {
+      computePlayTop();
       wave = n;
       const count = waveCount(n);
       spawnQueue = 0;
@@ -1040,6 +1112,8 @@
       $('ov-intro').hidden = true;
       $('ov-start').hidden = true; $('ov-over').hidden = true; $('ov-pause').hidden = true;
       $('hud').hidden = false; $('timewrap').hidden = false;
+      computePlayTop();
+      if (!backTrapArmed) armBackTrap();
       ac();
       startWave(1);
     }
