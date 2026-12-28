@@ -57,12 +57,15 @@
         backdrop-filter: blur(4px);
         white-space: nowrap;
         box-shadow: 0 2px 10px rgba(0,0,0,.35);
+        /* 可彈性收縮：寬度不足時標籤先縮，唔會將右邊按鈕擠出畫面 */
+        flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
       }
       .chip small { font-weight: 500; opacity: .72; font-size: 12px; margin-right: 4px; }
       .chip.warn { background: rgba(140, 22, 10, .85); border-color: rgba(255,150,120,.5); }
-      #hud .spacer { flex: 1; }
+      #hud .spacer { flex: 1 1 0; min-width: 0; }
       .iconbtn {
         pointer-events: auto;
+        flex: 0 0 auto;
         width: 44px; height: 44px; min-height: 44px;
         border-radius: 50%;
         border: 1px solid rgba(255, 226, 178, .25);
@@ -400,6 +403,13 @@
         cursor: pointer;
       }
       .devbtn:active { transform: scale(.97); }
+      /* 窄螢幕（手機）：縮小標籤字體、內距與間距，整列完整容納在螢幕內。
+         HUD 列高維持不變（按鈕仍 44px），場景頂邊與時間條位置不受影響。 */
+      @media (max-width: 520px) {
+        #hud { gap: 6px; padding-left: 8px; padding-right: 8px; }
+        .chip { font-size: 13px; padding: 5px 8px; letter-spacing: 0; }
+        .chip small { font-size: 10.5px; margin-right: 2px; }
+      }
       @media (prefers-reduced-motion: reduce) {
         #banner.show { animation-duration: .8s; }
         #intro-char { animation: none; }
@@ -847,7 +857,7 @@
     let combo = 0, comboTimer = 0, bestCombo = 0;
     // 無盡模式（第 10 波）：蟑螂持續補充維持場上密度，限時內鬥踩得多
     let endless = false, endlessKills = 0, endlessSpawnT = 0;
-    const ENDLESS_DENSITY = 36;
+    const ENDLESS_DENSITY = 156; // 跟第 9 波數量一致（waveCount(9) = 96 + 3×20 = 156）
     let shake = 0, hitStop = 0, slowmo = 1, slowmoTimer = 0;
     let elapsed = 0;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1183,7 +1193,7 @@
     }
     function beginRun() { startRun(1); }
     // 開發者工具：跳過前面波次，重置全場狀態後直接由指定波次開波。
-    // 跳到第 10 波時 startWave(10) 會自動進入無盡模式（場上 36 隻、
+    // 跳到第 10 波時 startWave(10) 會自動進入無盡模式（場上 156 隻、
     // 18 秒、踩死計數由 0 起），結算流程與正常遊玩相同。
     function startRun(n) {
       resetGame();
