@@ -1001,7 +1001,7 @@
           </div>
           <div class="shop-item">
             <div class="si-info"><div class="si-name">閃電鞋</div><div class="si-desc">替換鞋：裝備後持續生效，每次踩擊放出連鎖閃電，自動跳傳電死最近的 5 隻蟑螂；攻擊速度比其他鞋快 50%</div></div>
-            <button class="buybtn" id="buy-lightning">210 代幣</button>
+            <button class="buybtn" id="buy-lightning">170 代幣</button>
           </div>
           <div class="shop-item">
             <div class="si-info"><div class="si-name">零冷卻火焰鞋</div><div class="si-desc">替換鞋：裝備後持續生效，零冷卻＋火焰衝擊波——每一次撳踩即刻結算，撳幾快踩幾快；每次踩擊同時在落點爆出火焰衝擊波，燒死半徑 160 內蟑螂，著火與燒焦屍體效果與噴火鞋相同；直接踩擊範圍與普通鞋相同</div></div>
@@ -1580,7 +1580,7 @@
     const inv = { spray: 0, shock: 0, freeze: 0, house: 0 };
     const ownedShoes = { big: false, fire: false, lightning: false, nocd: false, clear: false };
     let equippedShoe = 'normal';   // 'normal' | 'big' | 'fire' | 'lightning' | 'nocd' | 'clear'
-    const PRICE = { spray: 110, shock: 90, freeze: 100, house: 120, big: 1000, fire: 250, lightning: 210, nocd: 5000, clear: 30000, mystery: 400000, retry: 200000 };
+    const PRICE = { spray: 110, shock: 90, freeze: 100, house: 120, big: 1000, fire: 250, lightning: 170, nocd: 5000, clear: 30000, mystery: 400000, retry: 200000 };
     /* ---------------- 最終 Boss：火星蟑螂王 ----------------
        神秘商品「？」：首次購買 400,000 代幣即跳去火星打 Boss；
        挑戰失敗（超時）後每次再挑戰收半價 200,000 代幣；
@@ -1913,7 +1913,7 @@
       }
     }
     function popup(x, y, txt, col, big) {
-      popups.push({ x, y, txt, col: col || '#ffd98f', life: 0, ttl: big ? 1.05 : 0.75, big: !!big });
+      popups.push({ x, y, txt, col: col || '#ffd98f', life: 0, ttl: big ? 0.63 : 0.45, big: !!big });
     }
 
     /* ---------------- 踩！ ---------------- */
@@ -3915,7 +3915,7 @@
       // 連鎖閃電壽命
       for (const b of bolts) b.life += dt;
       bolts = bolts.filter(b => b.life < b.ttl);
-      for (const p of popups) { p.life += dt; p.y -= 44 * dt; }
+      for (const p of popups) { p.life += dt; p.y -= 56 * dt; }
       popups = popups.filter(p => p.life < p.ttl);
       if (shake > 0) shake = Math.max(0, shake - dt * 26);
       render(dt);
@@ -3977,7 +3977,7 @@
       for (const p of popups) {
         const u = p.life / p.ttl;
         ctx.globalAlpha = u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3;
-        ctx.font = '900 ' + (p.big ? 30 : 19) + 'px "PingFang TC","Microsoft JhengHei",sans-serif';
+        ctx.font = '900 ' + (p.big ? 21 : 13) + 'px "PingFang TC","Microsoft JhengHei",sans-serif';
         ctx.textAlign = 'center';
         ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,18,0,.85)';
         const pop = p.life < 0.12 ? 0.6 + (p.life / 0.12) * 0.4 : 1;
