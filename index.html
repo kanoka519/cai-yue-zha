@@ -38,12 +38,16 @@
          的總高度（HUD 列底邊 = 安全區+62，時間條底邊 = 安全區+72，再留 2px）。
          HUD 區根本不在場景之內，蟑螂在場景內無論如何爬都不可能進入 HUD 區。
          遊戲開始時 JS 會再用 HUD 的實際底邊量度校準一次（見 layoutScene）。 */
-      #stage { position: fixed; left: 0; right: 0; bottom: 0; top: calc(env(safe-area-inset-top, 0px) + 74px); }
+      /* 闊畫面限闊置中：場地最大闊度 540px 並水平置中，面積與手機直向相若；
+         兩側留邊由 body 深色背景（#17110b）填充，場地以邊線＋陰影與留邊分隔。
+         窄畫面（≤540px）width:100% 即全闊，版面與原版一致。 */
+      #stage { position: fixed; left: 0; right: 0; margin-left: auto; margin-right: auto; width: 100%; max-width: 540px; bottom: 0; top: calc(env(safe-area-inset-top, 0px) + 74px); }
+      @media (min-width: 541px) { #stage { border-left: 1px solid rgba(255,226,178,.14); border-right: 1px solid rgba(255,226,178,.14); box-shadow: 0 0 80px rgba(0,0,0,.65); } }
       canvas { display: block; width: 100%; height: 100%; cursor: none; }
 
       /* ---------- HUD ---------- */
       #hud {
-        position: fixed; top: 0; left: 0; right: 0;
+        position: fixed; top: 0; left: 0; right: 0; margin-left: auto; margin-right: auto; width: 100%; max-width: 540px;
         padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 8px;
         display: flex; align-items: flex-start; gap: 8px;
         pointer-events: none; z-index: 5;
@@ -77,7 +81,7 @@
       }
       .iconbtn:active { transform: scale(.92); }
       #timewrap {
-        position: fixed; left: 12px; right: 12px; z-index: 5;
+        position: fixed; left: 0; right: 0; margin-left: auto; margin-right: auto; width: calc(100% - 24px); max-width: 516px; z-index: 5;
         top: calc(env(safe-area-inset-top, 0px) + 62px);
         height: 10px; border-radius: 99px;
         background: rgba(20, 12, 4, .55);
@@ -139,6 +143,18 @@
         box-shadow: 0 6px 0 #a35b06, 0 16px 34px rgba(0,0,0,.5);
       }
       .bigbtn:active { transform: translateY(4px); box-shadow: 0 2px 0 #a35b06, 0 8px 18px rgba(0,0,0,.5); }
+      /* 開始畫面進度行：低調一行，顯示存檔的最高分／代幣／現時裝備 */
+      .start-progress { margin-top: 14px; font-size: 14px; font-weight: 600; color: #cdbb96; letter-spacing: .02em; line-height: 1.6; }
+      .start-progress b { color: #ffd98f; font-weight: 900; }
+      .start-progress .sp-sep { opacity: .45; margin: 0 5px; }
+      /* 檢查點起點選擇：已解鎖起點可選，未解鎖禁用並標明 */
+      .start-points { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
+      .start-points .sp-label { font-size: 13px; font-weight: 700; color: #cdbb96; margin-right: 2px; }
+      .spoint { font-family: inherit; font-size: 13.5px; font-weight: 800; color: #ffe9c4; background: rgba(255,255,255,.06); border: 1px solid rgba(255,226,178,.3); border-radius: 999px; padding: 7px 13px; min-height: 38px; cursor: pointer; }
+      .spoint.sel { background: linear-gradient(180deg, #ffd873, #ffab2e); color: #2a1503; border-color: transparent; }
+      .spoint:disabled { opacity: .38; cursor: not-allowed; }
+      /* 開始畫面操作說明：低調小字兩行 */
+      .start-hints { margin-top: 12px; font-size: 13.5px; color: #cdbb96; line-height: 1.75; }
       .stats { display: flex; gap: 10px; justify-content: center; margin: 16px 0 2px; flex-wrap: wrap; }
       .stat { background: rgba(255,255,255,.06); border: 1px solid rgba(255,226,178,.16); border-radius: 14px; padding: 10px 16px; min-width: 96px; }
       .stat .n { font-size: 26px; font-weight: 900; color: #ffd98f; }
@@ -148,13 +164,14 @@
       #banner {
         position: fixed; inset: 0; z-index: 6; pointer-events: none;
         display: flex; flex-direction: column; align-items: center; justify-content: center;
-        opacity: 0;
+        opacity: 0; padding: 0 18px; text-align: center;
       }
       #banner .b1 {
         font-size: clamp(40px, 11vw, 76px); font-weight: 900; letter-spacing: .05em;
         color: #ffd98f; text-shadow: 0 4px 0 #7a3c08, 0 14px 40px rgba(0,0,0,.65);
+        max-width: min(100%, 520px); text-align: center; overflow-wrap: break-word;
       }
-      #banner .b2 { font-size: clamp(17px, 4.6vw, 24px); font-weight: 700; color: #fff3da; text-shadow: 0 2px 12px rgba(0,0,0,.8); margin-top: 6px; }
+      #banner .b2 { font-size: clamp(17px, 4.6vw, 24px); font-weight: 700; color: #fff3da; text-shadow: 0 2px 12px rgba(0,0,0,.8); margin-top: 6px; max-width: min(100%, 520px); text-align: center; white-space: normal; overflow-wrap: break-word; line-height: 1.45; }
       #banner.show { animation: bannerIn 2.4s cubic-bezier(.2,.9,.25,1) forwards; }
       @keyframes bannerIn {
         0% { opacity: 0; transform: scale(1.6); }
@@ -594,7 +611,7 @@
       #btn-skip-teleport:active { transform: scale(.94); }
       /* Boss 出場動畫（canvas 上演）專用跳過掣 */
       #btn-skip-bossintro {
-        position: fixed; right: 14px; z-index: 12;
+        position: fixed; right: max(14px, calc(50% - 256px)); z-index: 12;
         bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 14px);
         font-family: inherit; font-size: 14.5px; font-weight: 700;
         color: #ffe9c4; background: rgba(24,16,8,.82);
@@ -651,7 +668,7 @@
         position: fixed; left: 50%; transform: translateX(-50%); z-index: 6;
         bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 14px);
         display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
-        max-width: 96vw; width: max-content;
+        max-width: min(96vw, 540px); width: max-content;
       }
       .toolbtn {
         font-family: inherit; font-size: 15px; font-weight: 800; white-space: nowrap;
@@ -945,6 +962,15 @@
       <div class="panel">
         <h1>踩曱甴</h1>
         <button class="bigbtn" id="btn-start">開始！</button>
+        <div class="start-progress" id="start-progress"><span>最高分 <b id="sp-best">0</b></span><span class="sp-sep">・</span><span>代幣 <b id="sp-tokens">0</b></span><span class="sp-sep">・</span><span>裝備 <b id="sp-shoe">普通拖鞋</b></span></div>
+        <div class="start-points" id="start-points">
+          <span class="sp-label">起點</span>
+          <button class="spoint" data-start="1">第 1 波</button>
+          <button class="spoint" data-start="4">第 4 波</button>
+          <button class="spoint" data-start="7">第 7 波</button>
+          <button class="spoint" data-start="10">第 10 波・無盡</button>
+        </div>
+        <div class="start-hints"><div id="hint-controls">輕觸想踩的位置踩下</div><div>體型較大的蟑螂可能要踩兩下</div></div>
         <button class="replay-link" id="btn-replay-intro">重播開場動畫</button>
       </div>
     </div>
@@ -1559,7 +1585,7 @@
     // 無盡模式（第 10 波）：蟑螂持續補充維持場上密度，限時內鬥踩得多
     let endless = false, endlessKills = 0, endlessSpawnT = 0;
     const ENDLESS_DENSITY = 156; // 跟第 9 波數量一致（waveCount(9) = 96 + 3×20 = 156）
-    /* 無盡商店（同一局 session 內保留，結算後不歸零）：
+    /* 無盡商店（結算後不歸零，並經 localStorage 存檔跨 session 保留，見下方 saveGame／loadGame）：
        商店用獨立貨幣「代幣」結算，不直接用積分買。每輪無盡結算時，
        本輪賺到的積分（endlessScore）按 6000 積分 = 1 代幣自動兌換，
        代幣累積入 tokens 餘額；積分本身每輪獨立計算，只作兌換來源。
@@ -1605,6 +1631,139 @@
     // 試打 Boss，勝負結算不改動代幣餘額與「？」商品的購買／
     // 失敗重收／征服狀態；經商店正式進入時會清除此標記。
     let devBossTest = false;
+    /* ---------------- 持久存檔（localStorage） ----------------
+       固定存檔鍵 caiyuezha_save（無版本號），JSON 格式，讀寫
+       全程 try/catch 保護：讀取失敗、JSON 損壞或欄位格式不符
+       一律當新存檔處理，絕不令遊戲崩潰。保存項目：代幣餘額、
+       消耗品庫存、已擁有鞋款與現正裝備的鞋、「？」商品狀態
+       （bossOwned／bossRetryDue／bossConquered）、最佳成績
+       （最高分 bestScore、最佳處決點擊 bestExecClicks），另加
+       目前分數／波次／擊殺數（score／wave／totalKills）與寫入
+       時間 savedAt 作還原參考——還原行為不變：重入遊戲仍由
+       開始畫面開始，score／wave 只供參考、絕不套用到新一局。
+       寫入時機（平台雲存檔驗證 SAVE_NOT_VERIFIED 對策：正常
+       遊玩早期就要頻繁寫入，唔可以等到購買／結算先寫）：
+       (1) 初始化完成即寫入一次，全新存檔亦確保鍵即刻出現；
+       (2) 每波開始（startWave）與每波完成（waveCleared）即寫；
+       (3) 遊玩中 score 超越 bestScore 時即時更新 bestScore 並
+           標記待寫（markSaveDirty），由自動存檔節流寫出；
+       (4) 自動存檔：每 1 秒檢查一次，有未寫入變更先寫（節流，
+           絕不逐幀寫）；(5) 頁面隱藏（visibilitychange hidden）
+           與 pagehide 時各強制寫入一次。
+       其餘相關狀態變更（購買／使用工具／結算等）沿用即時呼叫
+       saveGame() 寫入。開發者「無限代幣」模式下 saveGame 直接
+       跳過——無限期間的餘額變化永不寫入，不污染正常存檔。 */
+    let bestScore = 0, bestExecClicks = 0;
+    // 檢查點：曾到達的最高波次（持久保存）。起點 1／4／7／10 波，
+    // 到達第 N 波即解鎖 ≤N 的最大起點；selectedStartWave 為開始
+    // 畫面目前選中的起點（預設第 1 波，只存於本 session）。
+    let maxWaveReached = 0, selectedStartWave = 1;
+    let lastSavedScore = 0;   // 上次存檔內的 score（還原參考 only，不套用到新一局）
+    let saveDirty = false;    // 有未寫入的變更（自動存檔節流寫出用）
+    let lastSaveMs = 0;       // 上次成功寫入的時間（節流判斷用）
+    const SAVE_KEY = 'caiyuezha_save';
+    function markSaveDirty() { saveDirty = true; }
+    // 節流版寫入：距上次寫入已滿 1 秒即即刻寫，否則只標記待寫，
+    // 由 1 秒自動存檔補寫——每次擊殺與最高分超越時用，兼顧即時與唔逐幀寫。
+    function saveGameThrottled() {
+      if (Date.now() - lastSaveMs >= 1000) saveGame();
+      else markSaveDirty();
+    }
+    function saveGame() {
+      if (infiniteTokens) return;   // 無限代幣模式：不寫入存檔
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          tokens: tokens,
+          inv: { spray: inv.spray, shock: inv.shock, freeze: inv.freeze, house: inv.house },
+          ownedShoes: { big: !!ownedShoes.big, fire: !!ownedShoes.fire, lightning: !!ownedShoes.lightning, nocd: !!ownedShoes.nocd, clear: !!ownedShoes.clear },
+          equippedShoe: equippedShoe,
+          bossOwned: bossOwned, bossRetryDue: bossRetryDue, bossConquered: bossConquered,
+          bestScore: bestScore, bestExecClicks: bestExecClicks,
+          maxWaveReached: maxWaveReached,
+          score: score, wave: wave, totalKills: totalKills,
+          savedAt: Date.now()
+        }));
+        saveDirty = false;
+        lastSaveMs = Date.now();
+      } catch (e) { /* localStorage 不可用／已滿：靜默跳過，不影響遊玩 */ }
+    }
+    function loadGame() {
+      let d = null;
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return;
+        d = JSON.parse(raw);
+      } catch (e) { return; }   // 損壞存檔 → 當新存檔
+      if (!d || typeof d !== 'object') return;
+      const num = v => (typeof v === 'number' && isFinite(v) && v >= 0) ? Math.floor(v) : null;
+      const t = num(d.tokens); if (t !== null) tokens = t;
+      if (d.inv && typeof d.inv === 'object') {
+        for (const k of ['spray', 'shock', 'freeze', 'house']) { const n = num(d.inv[k]); if (n !== null) inv[k] = n; }
+      }
+      if (d.ownedShoes && typeof d.ownedShoes === 'object') {
+        for (const k of ['big', 'fire', 'lightning', 'nocd', 'clear']) ownedShoes[k] = !!d.ownedShoes[k];
+      }
+      if (typeof d.equippedShoe === 'string' && (d.equippedShoe === 'normal' || ownedShoes[d.equippedShoe])) equippedShoe = d.equippedShoe;
+      bossOwned = !!d.bossOwned; bossRetryDue = !!d.bossRetryDue; bossConquered = !!d.bossConquered;
+      const bs = num(d.bestScore); if (bs !== null) bestScore = bs;
+      const mw = num(d.maxWaveReached); if (mw !== null) maxWaveReached = mw;
+      const be = num(d.bestExecClicks); if (be !== null) bestExecClicks = be;
+      const ls = num(d.score); if (ls !== null) lastSavedScore = ls;   // 只作還原參考，不套用到新一局
+    }
+    loadGame();
+    saveGame();   // (1) 初始化即寫入一次：即使係全新存檔，caiyuezha_save 鍵亦即刻出現
+    /* 開始畫面進度行：直接讀目前（已由 loadGame 載入）存檔狀態——
+       最高分 bestScore、代幣餘額 tokens、現時裝備 equippedShoe。
+       全新玩家一律顯示同一行（數值 0／普通拖鞋），不隱藏。
+       用 document.getElementById 而非 $（$ 在下方才定義）。 */
+    const SHOE_NAMES = { normal: '普通拖鞋', big: '大範圍擊殺鞋', fire: '噴火鞋', lightning: '閃電鞋', nocd: '零冷卻火焰鞋', clear: '全圖清鞋' };
+    function refreshStartProgress() {
+      const b = document.getElementById('sp-best'), t = document.getElementById('sp-tokens'), s = document.getElementById('sp-shoe');
+      if (b) b.textContent = bestScore;
+      if (t) t.textContent = infiniteTokens ? '∞' : tokens;
+      if (s) s.textContent = SHOE_NAMES[equippedShoe] || '普通拖鞋';
+      refreshStartPoints();
+    }
+    /* 檢查點起點選擇：起點固定為第 1／4／7／10 波；曾到達第 N 波
+       即解鎖 ≤N 的最大起點（到過第 6 波 → 可由第 4 波開始；到過
+       第 10 波 → 可直入無盡）。未解鎖的起點禁用並標明「未解鎖」；
+       選中狀態存於 selectedStartWave，回到開始畫面時保留。 */
+    const START_LABELS = { 1: '第 1 波', 4: '第 4 波', 7: '第 7 波', 10: '第 10 波・無盡' };
+    const START_POINTS = [1, 4, 7, 10];
+    function refreshStartPoints() {
+      // 選中的起點若未解鎖（理論上不會發生，保險起見）自動退回已解鎖的最大起點
+      if (!START_POINTS.includes(selectedStartWave) || selectedStartWave > Math.max(1, maxWaveReached)) {
+        selectedStartWave = START_POINTS.filter(n => n <= Math.max(1, maxWaveReached)).pop() || 1;
+      }
+      document.querySelectorAll('.spoint').forEach(b => {
+        const n = +b.dataset.start;
+        const unlocked = maxWaveReached >= n || n === 1;
+        b.disabled = !unlocked;
+        b.textContent = START_LABELS[n] + (unlocked ? '' : '（未解鎖）');
+        b.classList.toggle('sel', unlocked && selectedStartWave === n);
+      });
+    }
+    document.querySelectorAll('.spoint').forEach(b => {
+      b.addEventListener('click', () => { selectedStartWave = +b.dataset.start; sTone(660, .1, 'triangle', .15, 0); refreshStartPoints(); });
+    });
+    /* 開始畫面操作說明：按裝置能力決定觸控／滑鼠版本——主要指標
+       為粗略（觸控）顯示觸控句；有精細指標（滑鼠）且非以觸控為主
+       顯示滑鼠句。 */
+    (function setControlHint() {
+      const el = document.getElementById('hint-controls');
+      if (!el) return;
+      const mq = q => !!(window.matchMedia && window.matchMedia(q).matches);
+      const touchPrimary = mq('(pointer: coarse)') && !mq('(pointer: fine)');
+      const touchCapableOnly = ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0) && !mq('(pointer: fine)');
+      el.textContent = (touchPrimary || touchCapableOnly) ? '輕觸想踩的位置踩下' : '移動滑鼠，點擊踩下';
+    })();
+    refreshStartProgress();
+    // (4) 自動存檔：每 1 秒檢查一次，遊玩狀態下有未寫入變更先寫出（節流，
+    // 不逐幀寫）——抗崩潰：遊戲中途崩潰／重載最多損失約 1 秒進度
+    setInterval(() => {
+      if (!saveDirty || infiniteTokens) return;
+      if (state === ST.PLAY || state === ST.BETWEEN || state === ST.BOSS || state === ST.EXEC || state === ST.PAUSE || state === ST.OVER) saveGame();
+    }, 1000);
     let sceneMode = 'earth';           // 'earth' | 'mars'
     let bossScene = false, boss = null;
     let bossTime = 0, bossLives = 3, bossHeart = false;
@@ -2083,6 +2242,13 @@
       const pts = Math.round(base * (1 + combo * 0.1));
       score += pts;
       if (endless) endlessScore += pts;
+      // 最高分遊玩中即時更新：score 一超越 bestScore 即同步。
+      // 每次擊殺都經節流寫入（saveGameThrottled：距上次寫入滿
+      // 1 秒即即刻寫，否則標記待寫由 1 秒自動存檔補寫），存檔內
+      // 的 score／wave／totalKills 每次寫入都更新——抗崩潰：
+      // 中途崩潰重入，進度最多損失約 1 秒。
+      if (score > bestScore) bestScore = score;
+      saveGameThrottled();
       if (!mass) sSquelch(combo);
       if (burned) {
         // 燃燒表現：屍體即時著火——burnFx 在其後約 0.8 秒持續於
@@ -2134,6 +2300,7 @@
       // 全場只有 10 波：第 10 波就係無盡模式，結構上唔存在第 11 波
       if (n > 10) n = 10;
       wave = n;
+      if (n > maxWaveReached) maxWaveReached = n;   // 檢查點：記錄曾到達的最高波次（本函數尾的 saveGame 一併落存）
       spawnQueue = 0;
       spawnTimer = 0;
       endless = n >= 10;
@@ -2169,15 +2336,22 @@
       sTone(196, .2, 'triangle', .2, 0); sTone(294, .25, 'triangle', .2, .12);
       playBgm(endless ? 'endless' : 'waves');
       syncHUD();
+      saveGame();   // 每波開始即寫入存檔（波次／分數／最佳成績落存，早期試玩亦有寫入）
     }
     function waveCleared() {
-      if (wave >= 10) return;   // 無盡模式唔會俾人「清除」，只會時間到結算
+      if (wave >= 10) return;   // 無盡模式唔會俾人「清除」，只會時間到結算；第 10 波本身不派過波代幣
       const bonus = Math.ceil(timeLeft) * 5;   // 原始計分：清波時間獎分 = 剩餘秒數 × 5
       score += bonus;
+      // 早期代幣：第 1–9 波每過一波即派「波次 × 2」代幣（第 1 波 2 個
+      // ……第 9 波 18 個，全通共 90 個），即時入帳，隨本函數尾的
+      // saveGame 落存；由檢查點起點重打已過波次照常派發。
+      const tokenReward = wave * 2;
+      tokens += tokenReward;
+      if (score > bestScore) bestScore = score;   // 清波獎分後最高分即時更新，隨完成寫入一併落存
       state = ST.BETWEEN;
       slowmo = 0.25; slowmoTimer = 0.55;      // 清波慢鏡，爽！
       sWaveClear();
-      showBanner('全部清除！🎉', '時間獎勵分數 +' + bonus + '・下一波即將來襲…');
+      showBanner('全部清除！🎉', '時間獎勵分數 +' + bonus + '・代幣 +' + tokenReward + '・下一波即將來襲…');
       setTimeout(() => {
         if (state === ST.BETWEEN) startWave(wave + 1);
         else if (state === ST.PAUSE && stateBeforePause === ST.BETWEEN) {
@@ -2190,6 +2364,7 @@
         }
       }, 2500);
       syncHUD();
+      saveGame();   // 每波完成即寫入存檔（連同清波獎分與更新後的最高分）
     }
     function gameOver() {
       state = ST.OVER;
@@ -2219,9 +2394,12 @@
         lastEndlessScore = endlessScore;
         lastTokens = Math.floor(endlessScore / TOKEN_RATE);
         tokens += lastTokens;
+        if (score > bestScore) bestScore = score;
+        saveGame();   // 代幣入帳＋最佳成績即時存檔
         $('shop').hidden = false;
         renderShop();
       } else {
+        if (score > bestScore) { bestScore = score; saveGame(); }
         $('shop').hidden = true;
       }
       $('ov-over').hidden = false;
@@ -2232,6 +2410,7 @@
 
     /* ---------------- 無盡商店 ---------------- */
     function renderShop() {
+      refreshStartProgress();   // 購買／裝備變更後同步開始畫面進度行，重開開始畫面即見最新存檔
       $('shop-round').textContent = lastEndlessScore;
       $('shop-tokens').textContent = lastTokens;
       $('shop-balance').textContent = infiniteTokens ? '∞ 無限' : tokens;
@@ -2291,6 +2470,7 @@
       if (!infiniteTokens && tokens < PRICE[key]) return;
       if (!infiniteTokens) tokens -= PRICE[key];   // 無限代幣：購買不扣款
       inv[key]++;
+      saveGame();
       sTone(660, .12, 'triangle', .2, 0); sTone(990, .16, 'triangle', .18, .07);
       renderShop();
     }
@@ -2301,6 +2481,7 @@
         ownedShoes[key] = true; equippedShoe = key;
       }
       else return;
+      saveGame();
       sTone(660, .12, 'triangle', .2, 0); sTone(880, .18, 'triangle', .2, .08);
       renderShop();
     }
@@ -2323,6 +2504,7 @@
           bossRetryDue = false;
         }
       }
+      saveGame();   // 「？」扣款／購買狀態變更即時存檔（入 Boss 前已落存，戰鬥中重整亦不遺失）
       sTone(392, .16, 'triangle', .2, 0); sTone(523, .16, 'triangle', .2, .08); sTone(659, .22, 'triangle', .22, .16);
       devBossTest = false;   // 商店正式進入：勝負結算照常影響購買／征服狀態
       startBoss();
@@ -2717,7 +2899,11 @@
     };
     function finishExecution() {
       // 正式局通關：之後免費重打；開發者測試局不改動征服狀態
-      if (!devBossTest) { bossConquered = true; bossRetryDue = false; }
+      if (!devBossTest) {
+        bossConquered = true; bossRetryDue = false;
+        if (execClicks > bestExecClicks) bestExecClicks = execClicks;
+        saveGame();   // 通關狀態＋最佳處決紀錄即時存檔
+      }
       const g = execGrade(execClicks);
       $('boss-result-sub').textContent = '三條命全數擊破，處決階段在 5 秒內合共踩擊 ' + execClicks + ' 次。';
       $('br-exec').textContent = execClicks;
@@ -2817,7 +3003,7 @@
       // 超時失敗：未通關者下次再挑戰收半價 200,000 代幣；
       // 已通關者保持免費（自由重打不受失敗影響）；
       // 開發者測試局失敗不觸發重收，商店狀態原封不動。
-      if (!bossConquered && !devBossTest) bossRetryDue = true;
+      if (!bossConquered && !devBossTest) { bossRetryDue = true; saveGame(); }   // 半價再戰狀態即時存檔（連同當刻代幣餘額）
       sGameOver();
       showShopOverlay('火星蟑螂王挑戰失敗…',
         bossConquered
@@ -2886,7 +3072,7 @@
     }
     function useSpray() {
       if (state !== ST.PLAY || !endless || inv.spray <= 0) return;
-      inv.spray--;
+      inv.spray--; saveGame();
       let n = 0;
       for (const r of roaches) if (!r.dead) { killRoach(r, true); n++; }
       popup(W / 2, H * 0.38, '殺蟲噴霧！全場 ' + n + ' 隻一掃而空！', '#c6f79a', true);
@@ -2899,7 +3085,7 @@
     }
     function useShock() {
       if (state !== ST.PLAY || !endless || inv.shock <= 0) return;
-      inv.shock--;
+      inv.shock--; saveGame();
       const R = 250;
       let n = 0;
       for (const r of roaches) if (!r.dead && Math.hypot(r.x - foot.x, r.y - foot.y) < R + r.size * 0.3) { killRoach(r, true); n++; }
@@ -2912,7 +3098,7 @@
     }
     function useFreeze() {
       if (state !== ST.PLAY || !endless || inv.freeze <= 0) return;
-      inv.freeze--;
+      inv.freeze--; saveGame();
       freezeTimer = 4;
       popup(W / 2, H * 0.38, '❄️ 冰凍噴霧！全場凍結 4 秒！', '#aee6ff', true);
       for (let i = 0; i < 30; i++) {
@@ -2923,7 +3109,7 @@
     }
     function useHouse() {
       if (state !== ST.PLAY || !endless || inv.house <= 0) return;
-      inv.house--;
+      inv.house--; saveGame();
       houses.push({ x: foot.x, y: foot.y, life: 0, ttl: 8 });
       if (houses.length > 3) houses.splice(0, houses.length - 3);
       popup(foot.x, Math.max(60, foot.y - 100), '🏠 曱甴屋！蟑螂聚過來了！', '#ffe3a3', true);
@@ -4041,7 +4227,7 @@
       setTimeout(() => {
         ov.hidden = true;
         ov.classList.remove('intro-out');
-        if (state === ST.MENU) $('ov-start').hidden = false;
+        if (state === ST.MENU) { refreshStartProgress(); $('ov-start').hidden = false; }
       }, 460);
     }
     function playIntro() {
@@ -4140,7 +4326,9 @@
     }
 
     /* ---------------- 按鈕 ---------------- */
-    $('btn-start').addEventListener('click', beginRun);
+    // 開始掣：由開始畫面選中的檢查點起點開局（分數由 0 計、屍體清空，
+    // 經 startRun/resetGame 處理；選第 10 波即直接入無盡模式）
+    $('btn-start').addEventListener('click', () => startRun(selectedStartWave));
     $('btn-spray').addEventListener('click', useSpray);
     $('btn-shock').addEventListener('click', useShock);
     $('btn-freeze').addEventListener('click', useFreeze);
@@ -4159,7 +4347,7 @@
     $('btn-boss-shop').addEventListener('click', () => showShopOverlay('無盡商店', '火星蟑螂王已被征服——商店的「？」商品現可免費再次挑戰，隨時回來再戰。'));
     $('btn-confirm-restart').addEventListener('click', confirmRestart);
     $('btn-cancel-restart').addEventListener('click', cancelRestart);
-    $('buy-normal').addEventListener('click', () => { equippedShoe = 'normal'; sTone(660, .12, 'triangle', .18, 0); renderShop(); });
+    $('buy-normal').addEventListener('click', () => { equippedShoe = 'normal'; saveGame(); sTone(660, .12, 'triangle', .18, 0); renderShop(); });
     $('btn-continue-endless').addEventListener('click', continueEndless);
     $('btn-skip-teleport').addEventListener('click', endTeleport);
     $('btn-skip-bossintro').addEventListener('click', finishBossIntro);
@@ -4178,12 +4366,16 @@
       bgmSync();
     });
     window.addEventListener('keydown', e => {
-      if (e.code === 'Space') { e.preventDefault(); if (state === ST.MENU) beginRun(); else tryStomp(); }
+      if (e.code === 'Space') { e.preventDefault(); if (state === ST.MENU) startRun(selectedStartWave); else tryStomp(); }
       if (e.code === 'Escape' && state === ST.PLAY) $('btn-pause').click();
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && (state === ST.PLAY || state === ST.BOSS)) { stateBeforePause = state; state = ST.PAUSE; $('ov-pause').hidden = false; bgmSync(); }
+      if (document.hidden) {
+        saveGame();   // 頁面隱藏即強制寫入一次存檔（切走分頁／App 時唔遺失進度數據）
+        if (state === ST.PLAY || state === ST.BOSS) { stateBeforePause = state; state = ST.PAUSE; $('ov-pause').hidden = false; bgmSync(); }
+      }
     });
+    window.addEventListener('pagehide', () => { saveGame(); });   // 頁面卸載（重整／關閉／跳轉）前寫入一次存檔
     // 選單嗰陣隻腳都喺度（企喺場景地板等你）
     foot.x = W / 2; foot.y = H * 0.55;
     foot.tx = foot.x; foot.ty = foot.y;
