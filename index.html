@@ -981,7 +981,8 @@
         <h2>休息一下</h2>
         <p>蟑螂正在等著你。</p>
         <button class="bigbtn" id="btn-resume">繼續</button><br>
-        <button class="bigbtn" id="btn-restart2" style="background:linear-gradient(180deg,#e8e2d4,#b9b0a0);box-shadow:0 6px 0 #6f675a,0 16px 34px rgba(0,0,0,.5);font-size:17px;padding:10px 30px;min-height:48px">重新開始</button>
+        <button class="bigbtn" id="btn-restart2" style="background:linear-gradient(180deg,#e8e2d4,#b9b0a0);box-shadow:0 6px 0 #6f675a,0 16px 34px rgba(0,0,0,.5);font-size:17px;padding:10px 30px;min-height:48px">重新開始</button><br>
+        <button class="bigbtn" id="btn-home-pause" style="background:linear-gradient(180deg,#e8e2d4,#b9b0a0);box-shadow:0 6px 0 #6f675a,0 16px 34px rgba(0,0,0,.5);font-size:17px;padding:10px 30px;min-height:48px">返回主頁</button>
       </div>
     </div>
 
@@ -1047,7 +1048,8 @@
           </div>
           <button class="bigbtn" id="btn-continue-endless">繼續新一輪無盡</button>
         </div>
-        <button class="bigbtn" id="btn-again">再來一次</button>
+        <button class="bigbtn" id="btn-again">再來一次</button><br>
+        <button class="bigbtn" id="btn-home-over" style="background:linear-gradient(180deg,#e8e2d4,#b9b0a0);box-shadow:0 6px 0 #6f675a,0 16px 34px rgba(0,0,0,.5);font-size:17px;padding:10px 30px;min-height:48px">返回主頁</button>
       </div>
     </div>
 
@@ -3044,16 +3046,48 @@
       sTone(660, .12, 'triangle', .2, 0); sTone(990, .18, 'triangle', .2, .08); sTone(1320, .22, 'triangle', .18, .16);
       if (!$('shop').hidden) renderShop();
     }
-    // 商店買完之後直接再開一輪無盡：不重置全場分數與商店狀態，
-    // 只清走上一輪剩下的蟑螂，由 startWave(10) 重新放滿 156 隻。
+    // 商店買完之後直接再開一輪無盡：上一輪分數已在結算時兌換
+    // 代幣入帳，新一輪分數必須由 0 起計——score 與連擊一併重置
+    // （bestScore 只取歷史最大值，保留不變；代幣／裝備／庫存
+    // 完全不受影響）。與經檢查點第 10 波起點開局（startRun →
+    // resetGame 清零）行為一致。只清走上一輪剩下的蟑螂，由
+    // startWave(10) 重新放滿 156 隻，其尾的 saveGame 會把
+    // score=0 落存，HUD 經 syncHUD 顯示由 0 起計。
     function continueEndless() {
       sceneMode = 'earth'; bossScene = false; boss = null; bossHeart = false; bossHeartTime = 0;
+      if (score > bestScore) bestScore = score;   // 歷史最高分保留（結算時已更新，此處保險）
+      score = 0; combo = 0; comboTimer = 0; bestCombo = 0;
       $('ov-over').hidden = true;
       $('hud').hidden = false; $('timewrap').hidden = false;
       roaches = []; houses = []; bolts = []; freezeTimer = 0;
       resize();
       ac();
       startWave(10);
+    }
+    /* ---------------- 返回主頁 ----------------
+       結算畫面（一般／無盡共用 ov-over）與暫停選單的「返回主頁」：
+       撳下即放棄目前一局、直接回到開始畫面，不設確認對話框。
+       代幣、裝備、庫存與存檔進度（最高分、檢查點解鎖所依的
+       maxWaveReached）全部不受影響——離開前先 saveGame 把已
+       記錄的進度落存，再 resetGame 清走本局狀態；回到開始
+       畫面時 refreshStartProgress 會按最新 maxWaveReached 重新
+       計算檢查點起點的解鎖狀態（例如到過第 8 波 → 第 7 波
+       起點已解鎖可選）。 */
+    function goHome() {
+      saveGame();
+      clearCineTimers();
+      resetGame();
+      devBossTest = false;
+      state = ST.MENU;
+      stateBeforePause = ST.PLAY;
+      $('ov-over').hidden = true; $('ov-boss-result').hidden = true;
+      $('ov-pause').hidden = true; $('ov-confirm-restart').hidden = true;
+      $('hud').hidden = true; $('timewrap').hidden = true;
+      $('vig').className = '';
+      stopBgm();
+      syncTools();
+      refreshStartProgress();
+      $('ov-start').hidden = false;
     }
     // 一次性工具按鈕列：只在無盡模式進行中、且有庫存時顯示
     function syncTools() {
@@ -4349,6 +4383,8 @@
     $('btn-cancel-restart').addEventListener('click', cancelRestart);
     $('buy-normal').addEventListener('click', () => { equippedShoe = 'normal'; saveGame(); sTone(660, .12, 'triangle', .18, 0); renderShop(); });
     $('btn-continue-endless').addEventListener('click', continueEndless);
+    $('btn-home-over').addEventListener('click', goHome);
+    $('btn-home-pause').addEventListener('click', goHome);
     $('btn-skip-teleport').addEventListener('click', endTeleport);
     $('btn-skip-bossintro').addEventListener('click', finishBossIntro);
     $('btn-skip-ending').addEventListener('click', endEnding);
