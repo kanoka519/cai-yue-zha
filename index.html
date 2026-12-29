@@ -147,12 +147,13 @@
       .start-progress { margin-top: 14px; font-size: 14px; font-weight: 600; color: #cdbb96; letter-spacing: .02em; line-height: 1.6; }
       .start-progress b { color: #ffd98f; font-weight: 900; }
       .start-progress .sp-sep { opacity: .45; margin: 0 5px; }
-      /* 檢查點起點選擇：已解鎖起點可選，未解鎖禁用並標明 */
+      /* 檢查點起點選擇：只顯示已解鎖起點為可按按鈕 */
       .start-points { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
       .start-points .sp-label { font-size: 13px; font-weight: 700; color: #cdbb96; margin-right: 2px; }
       .spoint { font-family: inherit; font-size: 13.5px; font-weight: 800; color: #ffe9c4; background: rgba(255,255,255,.06); border: 1px solid rgba(255,226,178,.3); border-radius: 999px; padding: 7px 13px; min-height: 38px; cursor: pointer; }
       .spoint.sel { background: linear-gradient(180deg, #ffd873, #ffab2e); color: #2a1503; border-color: transparent; }
-      .spoint:disabled { opacity: .38; cursor: not-allowed; }
+      /* 未解鎖起點不再逐個列出，只顯示下一個目標一行 */
+      .start-next-goal { margin-top: 8px; font-size: 13.5px; font-weight: 600; color: #cdbb96; letter-spacing: .02em; line-height: 1.6; }
       /* 開始畫面操作說明：低調小字兩行 */
       .start-hints { margin-top: 12px; font-size: 13.5px; color: #cdbb96; line-height: 1.75; }
       .stats { display: flex; gap: 10px; justify-content: center; margin: 16px 0 2px; flex-wrap: wrap; }
@@ -970,6 +971,7 @@
           <button class="spoint" data-start="7">第 7 波</button>
           <button class="spoint" data-start="10">第 10 波・無盡</button>
         </div>
+        <div class="start-next-goal" id="start-next-goal" hidden></div>
         <div class="start-hints"><div id="hint-controls">輕觸想踩的位置踩下</div><div>體型較大的蟑螂可能要踩兩下</div></div>
         <button class="replay-link" id="btn-replay-intro">重播開場動畫</button>
       </div>
@@ -1709,6 +1711,16 @@
       bossOwned = !!d.bossOwned; bossRetryDue = !!d.bossRetryDue; bossConquered = !!d.bossConquered;
       const bs = num(d.bestScore); if (bs !== null) bestScore = bs;
       const mw = num(d.maxWaveReached); if (mw !== null) maxWaveReached = mw;
+      // 舊存檔遷移（第 1 版 → 第 2 版）：第 1 版存檔沒有 maxWaveReached
+      // 欄位，但第 1 版要進入過無盡模式後才可進入商店——若玩家已擁有
+      // 任何商店鞋款，或持有任何消耗品道具庫存，即視為已到過第 10 波，
+      // 補回 maxWaveReached = 10；其後初始化的 saveGame() 會即時寫回存檔。
+      // 全新玩家（無鞋無道具）不受影響，起點維持未解鎖。
+      if (maxWaveReached <= 0) {
+        const hasShoe = ['big', 'fire', 'lightning', 'nocd', 'clear'].some(k => ownedShoes[k]);
+        const hasItem = ['spray', 'shock', 'freeze', 'house'].some(k => inv[k] > 0);
+        if (hasShoe || hasItem) maxWaveReached = 10;
+      }
       const be = num(d.bestExecClicks); if (be !== null) bestExecClicks = be;
       const ls = num(d.score); if (ls !== null) lastSavedScore = ls;   // 只作還原參考，不套用到新一局
     }
@@ -1728,7 +1740,9 @@
     }
     /* 檢查點起點選擇：起點固定為第 1／4／7／10 波；曾到達第 N 波
        即解鎖 ≤N 的最大起點（到過第 6 波 → 可由第 4 波開始；到過
-       第 10 波 → 可直入無盡）。未解鎖的起點禁用並標明「未解鎖」；
+       第 10 波 → 可直入無盡）。已解鎖的起點照常顯示為可按按鈕；
+       未解鎖的起點不再逐個列出，只以一行文字顯示下一個目標
+       （最近的未解鎖起點）；全部解鎖則不顯示該行。
        選中狀態存於 selectedStartWave，回到開始畫面時保留。 */
     const START_LABELS = { 1: '第 1 波', 4: '第 4 波', 7: '第 7 波', 10: '第 10 波・無盡' };
     const START_POINTS = [1, 4, 7, 10];
@@ -1740,10 +1754,22 @@
       document.querySelectorAll('.spoint').forEach(b => {
         const n = +b.dataset.start;
         const unlocked = maxWaveReached >= n || n === 1;
+        b.hidden = !unlocked;
         b.disabled = !unlocked;
-        b.textContent = START_LABELS[n] + (unlocked ? '' : '（未解鎖）');
+        b.textContent = START_LABELS[n];
         b.classList.toggle('sel', unlocked && selectedStartWave === n);
       });
+      const goal = document.getElementById('start-next-goal');
+      if (goal) {
+        const next = START_POINTS.find(n => n > 1 && maxWaveReached < n);
+        if (next) {
+          goal.textContent = '到達第 ' + next + ' 波即可由該波開始';
+          goal.hidden = false;
+        } else {
+          goal.textContent = '';
+          goal.hidden = true;
+        }
+      }
     }
     document.querySelectorAll('.spoint').forEach(b => {
       b.addEventListener('click', () => { selectedStartWave = +b.dataset.start; sTone(660, .1, 'triangle', .15, 0); refreshStartPoints(); });
